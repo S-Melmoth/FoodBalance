@@ -1,0 +1,1007 @@
+predicted_name,canonical_names,decision,note,occurrences
+ bagel slice,"[""bagels""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+ mango,"[""mangos""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+// еженедельное обновление еды,"[""unresolved:// еженедельное обновление еды""]",unresolved,Нет надёжного соответствия; не засчитывается как TP,1
+////,"[""unresolved:////""]",unresolved,Нет надёжного соответствия; не засчитывается как TP,1
+////////,"[""unresolved:////////""]",unresolved,Нет надёжного соответствия; не засчитывается как TP,1
+Apple chunks,"[""apple""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,2
+Asparagus,"[""asparagus""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+Avocado,"[""avocado""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+Baby spinach,"[""spinach""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,2
+Bacon,"[""bacon""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,3
+Beef steak,"[""beef""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+Black olives,"[""olives""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+Blueberries,"[""blueberries""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+Breaded chicken breast,"[""chicken""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+Broccoli,"[""broccoli""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+Brussels sprouts,"[""brussels sprouts""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,2
+Butter,"[""butter""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+Cauliflower,"[""cauliflower""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+Cheese pastry/pizza slice,"[""ambiguous:cheese pastry/pizza slice""]",ambiguous,Альтернативы не выбираются по эталону,1
+Cheese pizza slice,"[""pizza""]",food_identity,Пицца целиком; рецепт не разворачивается,1
+Cherry tomato,"[""cherry tomatoes""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+Chia pudding (chia seeds and milk),"[""chia seeds"", ""milk""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+Chia pudding (milk-based),"[""chia seeds"", ""milk""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+Chicken breast,"[""chicken""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+Coleslaw/Dressing,"[""ambiguous:coleslaw/dressing""]",ambiguous,Альтернативы не выбираются по эталону,1
+Cooked buckwheat,"[""buckwheat""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+Cooked carrots,"[""carrot""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+Cooked meat pieces,"[""meat""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+Cooked rice,"[""rice""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+Cooked white rice,"[""white rice""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+Cooking oil,"[""cooking oil""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,5
+Cooking oil/dressing,"[""ambiguous:cooking oil/dressing""]",ambiguous,Альтернативы не выбираются по эталону,2
+Cooking oil/marinade,"[""cooking oil""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+Cooking oils/fats in roasting,"[""cooking oil""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+Corn on the cob,"[""corn""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,2
+Corn on the cob pieces,"[""corn""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+Cream cheese,"[""cream cheese""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,2
+Creamy dressing (assumed mayonnaise/oil based),"[""sauce""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+Cucumber and carrot strips,"[""carrot"", ""cucumbers""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+Dressing/Oil,"[""sauce""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+English muffin,"[""english muffin""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,2
+Fried potatoes and bread cubes,"[""croutons"", ""potatoes""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+Greek yogurt,"[""greek yogurt""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+Green onions and garnish,"[""green onions""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+Grilled chicken,"[""chicken""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+Grilled chicken breast pieces,"[""chicken""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+Grilled pork,"[""pork""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+Iceberg lettuce,"[""lettuce""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,2
+Kalamata olives,"[""olives""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+Kale and chickpea salad,"[""chickpeas"", ""kale""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+Kale or broccoli salad with cheese,"[""ambiguous:kale or broccoli salad with cheese""]",ambiguous,Альтернативы не выбираются по эталону,1
+Leafy green salad with carrots,"[""carrot"", ""mixed greens""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+Macaroni and cheese,"[""cheese"", ""pasta""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+"Mixed fresh salad (lettuce, cucumber, tomato, bell pepper)","[""bell peppers"", ""cucumbers"", ""lettuce"", ""tomatoes""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+Mixed green salad,"[""mixed greens""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+"Mixed greens (lettuce, spinach)","[""lettuce"", ""mixed greens"", ""spinach""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+"Mixed greens (spinach, broccoli)","[""broccoli"", ""mixed greens"", ""spinach""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+Mixed salad greens,"[""mixed greens""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+Mixed salad greens and cherry tomato,"[""cherry tomatoes"", ""mixed greens""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+Mixed salad with creamy dressing,"[""sauce""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+"Mixed vegetables (cucumber, tomato, carrot)","[""carrot"", ""cucumbers"", ""tomatoes""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+Olive oil (dressing),"[""olive oil""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+Open-faced sandwiches with spread,"[""sandwiches""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+Pizza piece,"[""pizza""]",food_identity,Пицца целиком; рецепт не разворачивается,2
+Pizza slice,"[""pizza""]",food_identity,Пицца целиком; рецепт не разворачивается,2
+Pizza slice with cheese and tomato,"[""pizza""]",food_identity,Пицца целиком; рецепт не разворачивается,1
+Pizza slices (cheese and tomato),"[""pizza""]",food_identity,Пицца целиком; рецепт не разворачивается,1
+"Pizza slices (crust, cheese, onion, tomato sauce)","[""pizza""]",food_identity,Пицца целиком; рецепт не разворачивается,1
+Red bell pepper and green onions,"[""bell peppers"", ""green onions""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+Red onion,"[""onions""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+Roasted brussels sprouts,"[""brussels sprouts""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+Roasted carrots and olives,"[""carrot"", ""olives""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+Roasted carrots and potatoes,"[""carrot"", ""potatoes""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+Roasted chicken leg,"[""chicken""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+Roasted chicken piece,"[""chicken""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+Roasted eggplant,"[""eggplant""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,2
+Roasted meat piece,"[""meat""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+Roasted potatoes,"[""potatoes""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,4
+Roasted pumpkin and eggplant,"[""eggplant"", ""squash""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+Roasted sweet potato,"[""sweet potato""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,3
+Salad dressing (creamy),"[""sauce""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+Salad dressing/oil,"[""sauce""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+Salmon,"[""salmon""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+Salmon fillet,"[""salmon""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+Scrambled eggs,"[""eggs""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+Seasoned yellow rice,"[""rice""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+Spinach,"[""spinach""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,2
+Spinach and mixed greens,"[""mixed greens"", ""spinach""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,2
+Steamed cauliflower,"[""cauliflower""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+Strawberries,"[""strawberries""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,2
+Strawberries and mandarin,"[""mandarin oranges"", ""strawberries""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+Tofu,"[""tofu""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+Tofu cubes,"[""tofu""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+Tofu or Chicken breast pieces,"[""ambiguous:tofu or chicken breast pieces""]",ambiguous,Альтернативы не выбираются по эталону,1
+Tofu or chicken breast pieces,"[""ambiguous:tofu or chicken breast pieces""]",ambiguous,Альтернативы не выбираются по эталону,1
+almonds,"[""almonds""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,6
+apple,"[""apple""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,5
+apple pieces,"[""apple""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+apple slices,"[""apple""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+arugula,"[""arugula""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+arugula and spinach mix,"[""arugula"", ""spinach""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+arugula/mixed greens,"[""ambiguous:arugula/mixed greens""]",ambiguous,Альтернативы не выбираются по эталону,1
+asparagus,"[""asparagus""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,3
+avocado,"[""avocado""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,2
+baby potatoes,"[""potatoes""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,2
+baby spinach,"[""spinach""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,3
+bacon,"[""bacon""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,7
+bagel half,"[""bagels""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+baked chicken breast,"[""chicken""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+baked chicken breast with breading,"[""chicken""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+baked fish fillet,"[""fish""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,2
+baked meat,"[""meat""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+baked salmon,"[""salmon""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+beef,"[""beef""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+beef steak,"[""beef""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,2
+beef steak slices,"[""beef""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+bell pepper,"[""bell peppers""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+black olives,"[""olives""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,2
+blackberries,"[""blackberries""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,6
+blackberry,"[""blackberries""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,2
+blueberries,"[""blueberries""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,3
+blueberries and blackberries,"[""blackberries"", ""blueberries""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+blueberries and raspberry,"[""blueberries"", ""raspberries""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+blueberry,"[""blueberries""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+boiled carrots,"[""carrot""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,2
+boiled cauliflower,"[""cauliflower""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+boiled egg,"[""eggs""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,2
+boiled egg whites,"[""egg whites""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+boiled eggs,"[""eggs""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+boiled potatoes,"[""potatoes""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,3
+bok choy,"[""bok choy""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+bok choy (leafy greens),"[""bok choy"", ""mixed greens""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+breaded chicken breast,"[""chicken""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+breaded chicken cutlets,"[""chicken""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+breaded chicken fillet,"[""chicken""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+breakfast sausages,"[""sausage""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+broccoli,"[""broccoli""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,19
+brown gravy sauce,"[""sauce""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+brown rice,"[""brown rice""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,3
+brown rice with corn,"[""brown rice"", ""corn""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,2
+brown rice with vegetables,"[""brown rice""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+brussels sprouts roasted,"[""brussels sprouts""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+buckwheat,"[""buckwheat""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+butter,"[""butter""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+butter for frying,"[""butter""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+butter/oil for eggs,"[""ambiguous:butter/oil for eggs""]",ambiguous,Альтернативы не выбираются по эталону,1
+butternut squash,"[""squash""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+cabbage and carrot salad,"[""cabbage"", ""carrot""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+cabbage and carrot slaw,"[""cabbage"", ""carrot""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+cabbage salad,"[""cabbage""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+cabbage/coleslaw mix,"[""cabbage""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+caesar salad,"[""caesar salad""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+carrot,"[""carrot""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,3
+carrot piece,"[""carrot""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+carrot shreds,"[""carrot""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,2
+carrot strips,"[""carrot""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+carrots,"[""carrot""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,8
+cauliflower,"[""cauliflower""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,7
+cauliflower florets,"[""cauliflower""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+celery,"[""celery""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+celery/greens,"[""celery""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+champignons,"[""mushroom""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,2
+cheese pizza slice,"[""pizza""]",food_identity,Пицца целиком; рецепт не разворачивается,3
+cheese pizza slices,"[""pizza""]",food_identity,Пицца целиком; рецепт не разворачивается,2
+cherry tomato,"[""cherry tomatoes""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,5
+cherry tomatoes,"[""cherry tomatoes""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,15
+chicken breast,"[""chicken""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,2
+chicken breast in tomato sauce,"[""chicken"", ""tomato sauce""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+chicken breast with greens,"[""chicken""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+chicken breast with sauce,"[""chicken"", ""sauce""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+"chicken breast, diced and sautéed","[""chicken""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+"chicken breast, grilled","[""chicken""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+chicken drumsticks with herbs,"[""chicken""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+chicken in tomato sauce,"[""chicken"", ""tomato sauce""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+chicken salad with mayonnaise/dressing,"[""ambiguous:chicken salad with mayonnaise/dressing""]",ambiguous,Альтернативы не выбираются по эталону,1
+chorizo sausage,"[""sausage""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+cooked beef or pork,"[""ambiguous:cooked beef or pork""]",ambiguous,Альтернативы не выбираются по эталону,1
+cooked beef/pork meat,"[""ambiguous:cooked beef/pork meat""]",ambiguous,Альтернативы не выбираются по эталону,1
+cooked buckwheat,"[""buckwheat""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,2
+cooked chicken piece with garnish,"[""chicken""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+cooked fish,"[""fish""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+cooked rice,"[""rice""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+cooked rice with bits,"[""rice""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+cooked salmon/fish,"[""salmon""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+cooked white rice,"[""white rice""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,4
+cooking oil,"[""cooking oil""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,55
+cooking oil/butter,"[""ambiguous:cooking oil/butter""]",ambiguous,Альтернативы не выбираются по эталону,9
+cooking oil/dressing,"[""ambiguous:cooking oil/dressing""]",ambiguous,Альтернативы не выбираются по эталону,2
+cooking oil/glaze,"[""cooking oil""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+cooking oil/sauce,"[""ambiguous:cooking oil/sauce""]",ambiguous,Альтернативы не выбираются по эталону,3
+corn,"[""corn""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,2
+corn on the cob,"[""corn""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+corn on the cob pieces,"[""corn""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+corn on the cob slices,"[""corn""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+corn slice,"[""corn""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+cottage cheese,"[""cottage cheese""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,4
+cream cheese,"[""cream cheese""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,2
+crispbread slice,"[""crispbread""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+cucumber,"[""cucumbers""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,2
+cucumber/zucchini,"[""ambiguous:cucumber/zucchini""]",ambiguous,Альтернативы не выбираются по эталону,1
+dark leafy greens,"[""mixed greens""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+dark olives,"[""olives""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+dark rye bread toasts,"[""bread""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+dried fruit pieces,"[""unresolved:dried fruit pieces""]",unresolved,Нет надёжного соответствия; не засчитывается как TP,1
+feta cheese,"[""feta cheese""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,2
+fish fillet,"[""fish""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,2
+fish fillet (likely salmon or trout),"[""fish""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+fresh mozzarella cheese,"[""mozzarella cheese""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+fresh spinach,"[""spinach""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,2
+fresh spinach and greens,"[""spinach""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+"fresh vegetable salad (cucumber, tomato, pepper, lettuce)","[""cucumbers"", ""lettuce"", ""tomatoes""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+fried bacon,"[""bacon""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,5
+fried eggplant,"[""eggplant""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+fried fish fillet,"[""fish""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+fried sausage/meat strips,"[""sausage""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+fried tofu or vegetable sticks,"[""ambiguous:fried tofu or vegetable sticks""]",ambiguous,Альтернативы не выбираются по эталону,1
+frying oil,"[""cooking oil""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+glazed chicken legs,"[""chicken""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+glazed meat/tofu piece,"[""ambiguous:glazed meat/tofu piece""]",ambiguous,Альтернативы не выбираются по эталону,1
+grapes,"[""grapes""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,4
+green beans,"[""green beans""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,6
+green bell pepper,"[""bell peppers""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+green grape,"[""grapes""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+green herbs,"[""herbs""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+green herbs/spinach,"[""spinach""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+green herbs/vegetables,"[""herbs""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+green leafy vegetables,"[""mixed greens""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+greens/arugula,"[""arugula""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+grilled chicken breast,"[""chicken""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,9
+grilled chicken breast chunks,"[""chicken""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+grilled chicken breast cubes,"[""chicken""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+grilled chicken breast pieces,"[""chicken""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+grilled chicken breast with coating,"[""chicken""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+grilled chicken or meat,"[""ambiguous:grilled chicken or meat""]",ambiguous,Альтернативы не выбираются по эталону,1
+grilled chicken pieces,"[""chicken""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+grilled eggplant,"[""eggplant""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+grilled meat/beef pieces,"[""beef""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+grilled pork,"[""pork""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+grilled salmon,"[""salmon""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+hash browns,"[""hash browns""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+hash browns / potato mix,"[""hash browns""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+hash browns/fried potatoes,"[""hash browns""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+honeydew melon,"[""honeydew melons""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+iceberg lettuce,"[""lettuce""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+kalamata olives,"[""olives""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,4
+kale and chickpea salad,"[""chickpeas"", ""kale""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+kale/spinach puree,"[""ambiguous:kale/spinach puree""]",ambiguous,Альтернативы не выбираются по эталону,1
+kimchi,"[""kimchi""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,2
+leafy green vegetables,"[""mixed greens""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+leafy greens,"[""mixed greens""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+leafy greens/garnish,"[""mixed greens""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+lettuce,"[""lettuce""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,3
+lettuce mix,"[""lettuce""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+lettuce salad,"[""lettuce""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,2
+lettuce/greens,"[""lettuce""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+mango,"[""mangos""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,2
+mango or pineapple pieces,"[""ambiguous:mango or pineapple pieces""]",ambiguous,Альтернативы не выбираются по эталону,1
+mango/yellow pepper,"[""ambiguous:mango/yellow pepper""]",ambiguous,Альтернативы не выбираются по эталону,1
+mashed potatoes,"[""potatoes""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,2
+meat,"[""meat""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+meat (likely pork or beef),"[""meat""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+meat (pork or beef),"[""meat""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+meat and cabbage stir-fry,"[""cabbage"", ""meat""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+meat pieces,"[""meat""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+meatballs with grains,"[""unresolved:meatballs with grains""]",unresolved,Нет надёжного соответствия; не засчитывается как TP,1
+melon pieces,"[""melon""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+melted cheese,"[""cheese""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+mini pizza / flatbread with cheese and tomato,"[""ambiguous:mini pizza / flatbread with cheese and tomato""]",ambiguous,Альтернативы не выбираются по эталону,1
+mini pizza slices,"[""pizza""]",food_identity,Пицца целиком; рецепт не разворачивается,1
+mini pizza slices with cheese and onions,"[""pizza""]",food_identity,Пицца целиком; рецепт не разворачивается,1
+mini sausages,"[""sausage""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+mix of salad greens,"[""mixed greens""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+mix of salad leaves,"[""mixed greens""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,2
+"mix of salad leaves (lettuce, lollo rosso)","[""lettuce"", ""mixed greens""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+"mixed berries (raspberries, blackberries)","[""blackberries"", ""raspberries""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,2
+mixed green salad,"[""mixed greens""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,3
+mixed green salad with carrots,"[""carrot"", ""mixed greens""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+mixed greens/arugula,"[""ambiguous:mixed greens/arugula""]",ambiguous,Альтернативы не выбираются по эталону,1
+"mixed salad (broccoli, spinach, carrots, cucumber)","[""broccoli"", ""carrot"", ""cucumbers"", ""spinach""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+mixed salad greens,"[""mixed greens""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,5
+"mixed salad greens (arugula, spinach)","[""arugula"", ""mixed greens"", ""spinach""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+"mixed salad greens (spinach, arugula, lettuce)","[""arugula"", ""lettuce"", ""mixed greens"", ""spinach""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+mixed salad greens with cherry tomato,"[""cherry tomatoes"", ""mixed greens""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+mixed salad leaves,"[""mixed greens""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,5
+"mixed vegetables (asparagus, bell pepper, cucumber)","[""asparagus"", ""bell peppers"", ""cucumbers""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+morkov varenaya,"[""carrot""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+mushrooms,"[""mushroom""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,3
+oil for roasting,"[""cooking oil""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+oil/dressing,"[""ambiguous:oil/dressing""]",ambiguous,Не определено масло или соус,1
+olive oil,"[""olive oil""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+olive oil (assumed dressing),"[""olive oil""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+olive oil (dressing),"[""olive oil""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,4
+olive oil dressing,"[""olive oil""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+olive oil/dressing,"[""ambiguous:olive oil/dressing""]",ambiguous,Не определено масло или соус,2
+olives,"[""olives""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,3
+open sandwich with chicken and cream cheese,"[""chicken"", ""cream cheese"", ""sandwiches""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+papaya/melon,"[""ambiguous:papaya/melon""]",ambiguous,Альтернативы не выбираются по эталону,1
+parmesan cheese,"[""parmesan cheese""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+peanut sauce,"[""sauce""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,2
+pecan nut,"[""pecans""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+penne pasta,"[""pasta""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+pepperoni pizza slice,"[""pizza""]",food_identity,Пицца целиком; рецепт не разворачивается,1
+pepperoni pizza slices,"[""pizza""]",food_identity,Пицца целиком; рецепт не разворачивается,1
+pesto or vegetable sauce,"[""ambiguous:pesto or vegetable sauce""]",ambiguous,Альтернативы не выбираются по эталону,1
+pesto sauce,"[""pesto""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+pesto/herb topping,"[""pesto""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+pickled peppers,"[""unresolved:pickled peppers""]",unresolved,Нет надёжного соответствия; не засчитывается как TP,1
+pine nuts,"[""pine nuts""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+pine nuts/seeds,"[""pine nuts""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+pineapple,"[""pineapple""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,6
+pineapple chunks,"[""pineapple""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,5
+pizza pepperoni slice,"[""pizza""]",food_identity,Пицца целиком; рецепт не разворачивается,1
+pizza slice,"[""pizza""]",food_identity,Пицца целиком; рецепт не разворачивается,5
+pizza slice (cheese and tomato),"[""pizza""]",food_identity,Пицца целиком; рецепт не разворачивается,1
+pizza slices,"[""pizza""]",food_identity,Пицца целиком; рецепт не разворачивается,2
+pork,"[""pork""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+potato pieces,"[""potatoes""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+potatoes,"[""potatoes""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+pulled meat,"[""meat""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+pumpkin,"[""squash""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+purple potatoes/beets,"[""ambiguous:purple potatoes/beets""]",ambiguous,Альтернативы не выбираются по эталону,1
+quinoa/grains,"[""quinoa""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+radish,"[""radishes""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+raspberries,"[""raspberries""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,5
+raspberries and blackberries,"[""blackberries"", ""raspberries""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+raspberry,"[""raspberries""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+rastitelnoe maslo,"[""vegetable oil""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+red bell pepper,"[""bell peppers""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+red grapes,"[""grapes""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+red onion,"[""onions""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+rice stuffing,"[""rice""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+rice with meat (pork or beef) and red onion,"[""ambiguous:rice with meat (pork or beef) and red onion""]",ambiguous,Альтернативы не выбираются по эталону,1
+rice/grains,"[""rice""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+roast beef,"[""beef""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+roasted brussels sprouts,"[""brussels sprouts""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,2
+roasted carrots,"[""carrot""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,3
+roasted cauliflower,"[""cauliflower""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+roasted eggplant,"[""eggplant""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,2
+roasted mushrooms,"[""mushroom""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+roasted potato,"[""potatoes""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+roasted potato and sweet potato,"[""sweet potato""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+roasted potato cubes,"[""potatoes""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+roasted potatoes,"[""potatoes""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,11
+roasted pumpkin and eggplant,"[""eggplant"", ""squash""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+roasted sweet potato,"[""sweet potato""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,6
+roasted sweet potato and root vegetables,"[""sweet potato""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+romanesco broccoli,"[""broccoli""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+rucola and mixed greens,"[""arugula"", ""mixed greens""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+salad dressing (mayonnaise based),"[""mayonnaise""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+salad dressing (oil/mayonnaise based),"[""sauce""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+salad dressing oil,"[""sauce""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+salad dressing/mayonnaise,"[""mayonnaise""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+salad dressing/oil,"[""sauce""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+salad with creamy dressing and grains,"[""sauce""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+salad with dressing,"[""sauce""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+salmon,"[""salmon""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+sausage pieces,"[""sausage""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+sausage slices,"[""sausage""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,2
+sausages,"[""sausage""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,4
+sausages (plant-based or lean meat),"[""sausage""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+sauteed mushrooms,"[""mushroom""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+scrambled eggs,"[""eggs""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,22
+shredded carrot,"[""carrot""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+shredded carrots,"[""carrot""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,2
+slice of cheese pizza,"[""pizza""]",food_identity,Пицца целиком; рецепт не разворачивается,1
+sliced sausage,"[""sausage""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+smoked sausage/meat,"[""sausage""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+soft white cheese (feta/goat),"[""cheese""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+spaghetti,"[""pasta""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+spinach,"[""spinach""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,5
+spinach and arugula,"[""arugula"", ""spinach""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+spinach and carrot salad,"[""carrot"", ""spinach""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+spinach and carrots,"[""carrot"", ""spinach""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,2
+spinach leaf,"[""spinach""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+spinach leaves,"[""spinach""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,2
+spinach salad,"[""spinach""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+steamed broccoli,"[""broccoli""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,6
+steamed zucchini and broccoli,"[""broccoli"", ""zucchini""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+steamed zucchini and yellow squash,"[""squash"", ""zucchini""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+strawberries,"[""strawberries""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,4
+strawberry,"[""strawberries""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,3
+strawberry slices,"[""strawberries""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+sweet potato,"[""sweet potato""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,2
+tofu/cheese pieces,"[""ambiguous:tofu/cheese pieces""]",ambiguous,Альтернативы не выбираются по эталону,1
+tofu/cooked protein,"[""tofu""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+tomato,"[""tomatoes""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+tomato sauce/slices,"[""tomato sauce""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+vegetable oil,"[""vegetable oil""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,3
+vegetable oil (dressing),"[""vegetable oil""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+vegetable oil (for frying/dressing),"[""ambiguous:vegetable oil (for frying/dressing)""]",ambiguous,Не определено масло или соус,1
+vegetable oil (for roasting),"[""vegetable oil""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+vegetable oil / dressing,"[""ambiguous:vegetable oil / dressing""]",ambiguous,Не определено масло или соус,1
+vegetable oil/dressing,"[""ambiguous:vegetable oil/dressing""]",ambiguous,Не определено масло или соус,1
+watermelon,"[""watermelon""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,7
+watermelon radish,"[""radishes""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+white cooked rice,"[""white rice""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,2
+white fish or crab meat,"[""ambiguous:white fish or crab meat""]",ambiguous,Альтернативы не выбираются по эталону,1
+white rice,"[""white rice""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,2
+white rice (cooked),"[""white rice""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+yellow rice,"[""rice""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,2
+yellow squash,"[""squash""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+zucchini,"[""zucchini""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,4
+zucchini and bell pepper,"[""bell peppers"", ""zucchini""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+Авокадо,"[""avocado""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,3
+Ананас,"[""pineapple""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+Ананас свежий,"[""pineapple""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+Баклажаны жареные,"[""eggplant""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+Баклажаны обжаренные,"[""eggplant""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,2
+Батат или тыква запеченная,"[""ambiguous:батат или тыква запеченная""]",ambiguous,Альтернативы не выбираются по эталону,1
+Бекон или жареное мясо,"[""ambiguous:бекон или жареное мясо""]",ambiguous,Альтернативы не выбираются по эталону,1
+Белая рыба (запеченная),"[""fish""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+Болгарский перец,"[""bell peppers""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+Брокколи,"[""broccoli""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,2
+Брюссельская капуста,"[""brussels sprouts""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,4
+Булгур или кускус,"[""ambiguous:булгур или кускус""]",ambiguous,Альтернативы не выбираются по эталону,1
+Бурый рис,"[""brown rice""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+Бурый рис с овощами,"[""brown rice""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+Бурый/красный рис,"[""rice""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+Вафли,"[""waffles""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+Виноград красный и зеленый,"[""grapes""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+Говядина (стейк),"[""beef""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+Говядина (тушеная/запеченная),"[""beef""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+Говядина с топпингом из трав,"[""beef""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+Говядина стейк,"[""beef""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+Годжи / ягоды,"[""unresolved:годжи / ягоды""]",unresolved,Нет надёжного соответствия; не засчитывается как TP,1
+Грецкий орех,"[""walnuts""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+Гречневая каша,"[""buckwheat""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+Грибы обжаренные,"[""mushroom""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+Жареное мясо (свинина/говядина),"[""meat""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+Жареные грибы,"[""mushroom""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+Жареный бекон или мясной чипс,"[""ambiguous:жареный бекон или мясной чипс""]",ambiguous,Альтернативы не выбираются по эталону,1
+Жареный картофель,"[""potatoes""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,3
+Запеченный батат/тыква,"[""ambiguous:запеченный батат/тыква""]",ambiguous,Альтернативы не выбираются по эталону,1
+Запеченный картофель и тыква,"[""potatoes"", ""squash""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+Запеченный картофель или корень сельдерея,"[""ambiguous:запеченный картофель или корень сельдерея""]",ambiguous,Альтернативы не выбираются по эталону,1
+Заправка (майонез/масло),"[""sauce""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+"Заправка (масло, соус)","[""sauce""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+Заправка для салата (масляная/сливочная),"[""sauce""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+Зеленый перец,"[""bell peppers""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+Зеленый салат,"[""unresolved:зеленый салат""]",unresolved,Нет надёжного соответствия; не засчитывается как TP,1
+Зелень/Шпинат,"[""spinach""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+Зелень/салат,"[""herbs""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+Зерна граната или пшеничные зерна,"[""ambiguous:зерна граната или пшеничные зерна""]",ambiguous,Альтернативы не выбираются по эталону,1
+Изюм,"[""raisins""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+Кабачок и желтый перец,"[""bell peppers"", ""zucchini""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+Картофель запеченный,"[""potatoes""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,2
+Картофель отварной/запеченный,"[""potatoes""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+Картофельное пюре и запеченный картофель,"[""potatoes""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+Картофельные котлеты с мясом,"[""hash browns"", ""meat""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+Кедровые орехи,"[""pine nuts""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+Кейл или измельченный шпинат,"[""ambiguous:кейл или измельченный шпинат""]",ambiguous,Альтернативы не выбираются по эталону,1
+Колбаса (нарезанная),"[""sausage""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,2
+Колбаса (нарезка),"[""sausage""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+Колбаски,"[""sausage""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+Красный болгарский перец,"[""bell peppers""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+Кукуруза,"[""corn""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,2
+Кукуруза вареная/запеченная,"[""corn""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+Куриная грудка,"[""chicken""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+"Куриная грудка, запеченная или отварная","[""ambiguous:куриная грудка, запеченная или отварная""]",ambiguous,Альтернативы не выбираются по эталону,1
+Куриное филе в панировке,"[""chicken""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+Куриное филе в панировке или с орехами,"[""ambiguous:куриное филе в панировке или с орехами""]",ambiguous,Альтернативы не выбираются по эталону,1
+Куриное филе обжаренное,"[""chicken""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+Курица в глазури,"[""chicken""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+Курица запеченная,"[""chicken""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+Курица запеченная в панировке,"[""chicken""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+Курица/рыба (обжаренная),"[""ambiguous:курица/рыба (обжаренная)""]",ambiguous,Альтернативы не выбираются по эталону,1
+Кусок пиццы с пепперони,"[""pizza""]",food_identity,Пицца целиком; рецепт не разворачивается,1
+Кусочек пиццы (сырная/маргарита),"[""pizza""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+"Кусочек пиццы (тесто, сыр, соус)","[""pizza""]",food_identity,Пицца целиком; рецепт не разворачивается,1
+Кусочки жареного мяса (свинина/говядина),"[""meat""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+Кусочки курицы в соусе с кунжутом,"[""chicken"", ""sauce""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+Листья салата,"[""lettuce""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+Листья салата (айсберг),"[""lettuce""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+Лосось запеченный,"[""salmon""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+Макароны отварные,"[""pasta""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+Макароны пенне,"[""pasta""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+Масло для жарки,"[""cooking oil""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,3
+Масло для жарки/запекания,"[""ambiguous:масло для жарки/запекания""]",ambiguous,Альтернативы не выбираются по эталону,1
+Масло растительное,"[""vegetable oil""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+Микс салат (листья),"[""mixed greens""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+"Микс салата (руккола, беби-листья)","[""arugula"", ""mixed greens""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+Микс салатных листьев,"[""mixed greens""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+"Микс салатных листьев (шпинат, руккола, лолло россо)","[""arugula"", ""mixed greens"", ""spinach""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+Миндаль,"[""almonds""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,3
+Морковь,"[""carrot""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,5
+Морковь и зелень,"[""carrot""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+Морковь отварная,"[""carrot""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+Морковь тертая,"[""carrot""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,3
+Мясное рагу с овощами,"[""meat""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+Мясной паштет или террин,"[""ambiguous:мясной паштет или террин""]",ambiguous,Альтернативы не выбираются по эталону,1
+Мясные котлеты/тефтели,"[""meat""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+Мясо (похоже на шаурму/гирос),"[""meat""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+"Овощи (перец, томаты)","[""tomatoes""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+Огурец,"[""cucumbers""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+Огурцы и морковь,"[""carrot"", ""cucumbers""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+Оливки,"[""olives""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,3
+Оливковое масло,"[""olive oil""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+Орехи миндаль,"[""almonds""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+Паста пенне с соусом песто и шпинатом,"[""pasta"", ""pesto"", ""spinach""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+Перец болгарский зеленый,"[""bell peppers""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+Перец болгарский красный,"[""bell peppers""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+Перец и лук,"[""onions""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+"Пицца (тесто, сыр, томатный соус)","[""pizza""]",food_identity,Пицца целиком; рецепт не разворачивается,1
+Пицца Пепперони,"[""pizza""]",food_identity,Пицца целиком; рецепт не разворачивается,3
+Помидор черри,"[""cherry tomatoes""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,3
+Помидоры черри,"[""cherry tomatoes""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,5
+Растительное масло,"[""vegetable oil""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,8
+Растительное масло (в составе блюд),"[""vegetable oil""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+Растительное масло (для жарки),"[""vegetable oil""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+Растительное масло (для жарки/запекания),"[""vegetable oil""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+Растительное масло (для обжарки/заправки),"[""ambiguous:растительное масло (для обжарки/заправки)""]",ambiguous,Не определено масло или соус,1
+Растительное масло (заправка),"[""vegetable oil""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+Растительное масло для жарки,"[""vegetable oil""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,2
+Растительное масло для запекания,"[""vegetable oil""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+Растительное масло/заправка,"[""ambiguous:растительное масло/заправка""]",ambiguous,Не определено масло или соус,1
+Растительное масло/соусы (скрытые),"[""ambiguous:растительное масло/соусы (скрытые)""]",ambiguous,Не определено масло или соус,1
+Редис,"[""radishes""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+Рис бурый отварной,"[""brown rice""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+Рис отварной,"[""rice""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,2
+Рис с приправой,"[""rice""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+Ростки сои,"[""soy sprouts""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+Руккола,"[""arugula""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,6
+Руккола и листья салата,"[""arugula"", ""lettuce""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+Руккола и микс салата,"[""arugula"", ""mixed greens""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+"Салат Цезарь (листья салата, сухарики)","[""caesar salad"", ""croutons"", ""lettuce""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+"Салат Цезарь (листья салата, сухарики, соус)","[""caesar salad"", ""croutons"", ""lettuce""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+Салат из листьев латука,"[""lettuce""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+Салат из свежих овощей и зелени,"[""unresolved:салат из свежих овощей и зелени""]",unresolved,Нет надёжного соответствия; не засчитывается как TP,1
+Салат латук/айсберг,"[""lettuce""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+Салат с заправкой,"[""sauce""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+Салат с соусом и крупой (киноа/кус-кус),"[""sauce""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+Сельдь,"[""herring""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+Скрембл из тофу с овощами,"[""tofu""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+Смесь салатных листьев,"[""mixed greens""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,2
+"Смесь салатных листьев (латук, лолло росса)","[""lettuce"", ""mixed greens""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+Смешанный лист салата,"[""mixed greens""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+Сосиски / Колбаски,"[""sausage""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+Соус Цезарь,"[""caesar dressing""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+Соус майонезный/сметанный,"[""ambiguous:соус майонезный/сметанный""]",ambiguous,Альтернативы не выбираются по эталону,1
+Соус на основе майонеза/сметаны,"[""ambiguous:соус на основе майонеза/сметаны""]",ambiguous,Альтернативы не выбираются по эталону,1
+Соус/заправка для салата,"[""sauce""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+Спаржа,"[""asparagus""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+Стручковая фасоль,"[""green beans""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,2
+Сухарики,"[""croutons""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+Сыр моцарелла,"[""mozzarella cheese""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+Сыр пармезан,"[""parmesan cheese""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+Сырный соус,"[""sauce""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+Творог,"[""cottage cheese""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,5
+Тесто для пиццы,"[""pizza""]",food_identity,Пицца целиком; рецепт не разворачивается,1
+Томатный сок,"[""tomatoes""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,2
+Томатный соус/овощи,"[""tomato sauce""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+Томаты и желтые перец,"[""tomatoes""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+Тунец консервированный,"[""tuna""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+Тыква запеченная,"[""squash""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,2
+Финики,"[""dates""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+Цветная капуста,"[""cauliflower""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,7
+Цветная капуста отварная,"[""cauliflower""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,2
+Цветьная капуста,"[""cauliflower""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+"Цезарь салат (листья салата, сыр, соус)","[""caesar salad"", ""cheese"", ""lettuce""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+Цезарь салат с сухариками и соусом,"[""caesar salad"", ""croutons""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+Цукини/Кабачок,"[""zucchini""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+Черные оливки,"[""olives""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+Шпинат,"[""spinach""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,4
+Шпинат и листья мангольда,"[""chard"", ""mangos"", ""spinach""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+Шпинат с морковью,"[""carrot"", ""spinach""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+Шпинат/зелень,"[""spinach""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+Яблоко,"[""apple""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+"Ягоды (ежевика, малина)","[""blackberries"", ""raspberries""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+Ягоды (малина и ежевика),"[""blackberries"", ""raspberries""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+"Ягоды (черника, малина)","[""blueberries"", ""raspberries""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+Яичница-болтунья,"[""eggs""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,3
+авокадо,"[""avocado""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,8
+ананас,"[""pineapple""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,9
+ананас или картофель,"[""ambiguous:ананас или картофель""]",ambiguous,Альтернативы не выбираются по эталону,1
+ананас свежий,"[""pineapple""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+арбуз,"[""watermelon""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,15
+аспарагус,"[""asparagus""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+баклажаны жареные,"[""eggplant""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+баклажаны обжаренные,"[""eggplant""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+батат запеченный,"[""sweet potato""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,2
+батат/тыквы,"[""ambiguous:батат/тыквы""]",ambiguous,Альтернативы не выбираются по эталону,1
+бейгл,"[""bagels""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+бейгл (половина),"[""bagels""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+бекон,"[""bacon""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,10
+бекон жареный,"[""bacon""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,5
+бекон обжаренный,"[""bacon""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,2
+бекон/ветчина,"[""ambiguous:бекон/ветчина""]",ambiguous,Альтернативы не выбираются по эталону,1
+белая рыба,"[""fish""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,2
+белая рыба (запеченная),"[""fish""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+белая рыба (отварная или на пару),"[""fish""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+белая рыба (приготовленная),"[""fish""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+белый вареный рис,"[""white rice""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+белый рис отварной,"[""white rice""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+болгарский перец,"[""bell peppers""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,3
+брокколи,"[""broccoli""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,30
+"брокколи и микс салата (шпинат, морковь, огурец)","[""broccoli"", ""carrot"", ""cucumbers"", ""mixed greens"", ""spinach""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+брокколи или кейл с сыром,"[""ambiguous:брокколи или кейл с сыром""]",ambiguous,Альтернативы не выбираются по эталону,1
+брокколи отварная/на пару,"[""broccoli""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,2
+брокколи/цветная капуста,"[""ambiguous:брокколи/цветная капуста""]",ambiguous,Альтернативы не выбираются по эталону,1
+брюссельская капуста,"[""brussels sprouts""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,9
+брюссельская капуста жареная,"[""brussels sprouts""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+брюссельская капуста обжаренная,"[""brussels sprouts""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+брюссельская капуста отварная/запеченная,"[""brussels sprouts""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+булгур или кускус,"[""ambiguous:булгур или кускус""]",ambiguous,Альтернативы не выбираются по эталону,1
+вареный или запеченный картофель,"[""ambiguous:вареный или запеченный картофель""]",ambiguous,Альтернативы не выбираются по эталону,1
+вафельный рожок,"[""ice cream cones""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+вафли,"[""waffles""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+вафля (рожок),"[""ice cream cones""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+виноград,"[""grapes""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,7
+виноград зеленый,"[""grapes""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,3
+виноград красный,"[""grapes""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,4
+виноград красный и зеленый,"[""grapes""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+вишня,"[""cherries""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,2
+говядина,"[""beef""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,2
+говядина (приготовленная),"[""beef""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+говядина запеченная,"[""beef""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+говядина или свинина запеченная,"[""ambiguous:говядина или свинина запеченная""]",ambiguous,Альтернативы не выбираются по эталону,1
+говядина обжаренная,"[""beef""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+говядина/мясо,"[""beef""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+говяжья вырезка,"[""beef""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+голубика,"[""blueberries""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,6
+гранатовые зерна,"[""pomegranate""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+грецкий орех,"[""walnuts""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,2
+греческий йогурт или сметана,"[""ambiguous:греческий йогурт или сметана""]",ambiguous,Альтернативы не выбираются по эталону,1
+гречка,"[""buckwheat""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+гречка отварная,"[""buckwheat""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+гречневая каша,"[""buckwheat""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+грибы (шампиньоны),"[""mushroom""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+грудка куриная запеченная,"[""chicken""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+груша,"[""pears""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,4
+груша или яблоко,"[""ambiguous:груша или яблоко""]",ambiguous,Альтернативы не выбираются по эталону,1
+дыня,"[""melon""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,10
+дыня/melon,"[""melon""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+ежевика,"[""blackberries""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,10
+ежевика и черника,"[""blackberries"", ""blueberries""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+жареная ветчина/бекон,"[""ambiguous:жареная ветчина/бекон""]",ambiguous,Альтернативы не выбираются по эталону,2
+жареная куриная голень,"[""chicken""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+жареная куриная грудка,"[""chicken""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+жареное мясо (говядина/свинина),"[""meat""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+жареное мясо (курица/свинина),"[""meat""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+жареное мясо (свинина),"[""pork""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+жареное мясо (свинина/говядина),"[""meat""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+жареное мясо с овощами,"[""meat""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+жареные колбаски/сосиски,"[""sausage""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+жареный бекон,"[""bacon""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,6
+жареный картофель,"[""potatoes""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,12
+запеченная капуста или овощной гарнир,"[""ambiguous:запеченная капуста или овощной гарнир""]",ambiguous,Альтернативы не выбираются по эталону,1
+запеченная куриная грудка,"[""chicken""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,3
+запеченная курица с овощами,"[""chicken""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+запеченная рыба,"[""fish""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,2
+запеченная тыква или батат,"[""ambiguous:запеченная тыква или батат""]",ambiguous,Альтернативы не выбираются по эталону,2
+"запеченное мясо (вероятно, курица или индейка)","[""meat""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+запеченное мясо/птица с соусом,"[""ambiguous:запеченное мясо/птица с соусом""]",ambiguous,Альтернативы не выбираются по эталону,1
+"запеченные овощи (тыква, батат)","[""squash"", ""sweet potato""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+запеченные овощные палочки,"[""generic vegetables""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+запеченный батат,"[""sweet potato""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+запеченный картофель,"[""potatoes""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,2
+запеченный картофель и батат,"[""sweet potato""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+запеченный лосось,"[""salmon""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,2
+заправка (масло),"[""cooking oil"", ""sauce""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+заправка (масло/соус),"[""ambiguous:заправка (масло/соус)""]",ambiguous,Не определено масло или соус,3
+заправка (цезарь соус),"[""caesar dressing""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+заправка на масляной основе,"[""cooking oil"", ""sauce""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+заправка на основе масла,"[""cooking oil"", ""sauce""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+заправка/масло,"[""sauce""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+зеленая стручковая фасоль,"[""green beans""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+зеленое яблоко,"[""apple""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+зеленые листовые овощи,"[""mixed greens""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+зеленые листовые овощи (шпинат/салат),"[""mixed greens""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+зеленые овощи (похоже на бок-чой),"[""unresolved:зеленые овощи (похоже на бок-чой)""]",unresolved,Нет надёжного соответствия; не засчитывается как TP,1
+зеленые овощи/салат,"[""unresolved:зеленые овощи/салат""]",unresolved,Нет надёжного соответствия; не засчитывается как TP,1
+зеленый виноград,"[""grapes""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+зеленый перец,"[""bell peppers""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,3
+зеленый салат (кейл/шпинат),"[""unresolved:зеленый салат (кейл/шпинат)""]",unresolved,Нет надёжного соответствия; не засчитывается как TP,1
+зеленый салат / капуста кале,"[""kale""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+зелень,"[""herbs""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,2
+зелень (руккола),"[""arugula""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+зелень и овощи,"[""unresolved:зелень и овощи""]",unresolved,Нет надёжного соответствия; не засчитывается как TP,2
+зелень и салат,"[""herbs""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,2
+зелень и соус,"[""sauce""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+зелень/специи,"[""herbs""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+зелень/шпинат,"[""spinach""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,2
+зерна граната или кус-кус,"[""ambiguous:зерна граната или кус-кус""]",ambiguous,Альтернативы не выбираются по эталону,1
+измельченный чеснок,"[""garlic""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,2
+изюм,"[""raisins""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,3
+кабачок,"[""zucchini""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+кабачок/огурец,"[""ambiguous:кабачок/огурец""]",ambiguous,Альтернативы не выбираются по эталону,1
+капуста белокочанная и красная,"[""cabbage""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+капуста белокочанная и краснокочанная,"[""cabbage""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+"капустный салат (белокочанная, морковь, зелень)","[""cabbage"", ""carrot""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+капустный салат / овощи,"[""cabbage""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+картофель,"[""potatoes""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,2
+картофель запеченный,"[""potatoes""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,4
+картофель или корнеплоды,"[""ambiguous:картофель или корнеплоды""]",ambiguous,Альтернативы не выбираются по эталону,2
+картофель мелкий,"[""potatoes""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+картофель обжаренный,"[""potatoes""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+картофель отварной,"[""potatoes""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,3
+картофель отварной или запеченный,"[""ambiguous:картофель отварной или запеченный""]",ambiguous,Альтернативы не выбираются по эталону,1
+картофель с зеленью,"[""potatoes""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+картофель/овощи,"[""potatoes""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+картофельное пюре,"[""potatoes""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+картофельные котлеты,"[""hash browns""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+кедровые орехи,"[""pine nuts""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,3
+кель или кудрявая капуста,"[""ambiguous:кель или кудрявая капуста""]",ambiguous,Альтернативы не выбираются по эталону,1
+кимчи,"[""kimchi""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,2
+киноа,"[""quinoa""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,4
+киноа (вареная),"[""quinoa""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+киноа или булгур,"[""ambiguous:киноа или булгур""]",ambiguous,Альтернативы не выбираются по эталону,1
+клубника,"[""strawberries""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,22
+клубника и черника,"[""blueberries"", ""strawberries""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+колбаски жареные,"[""sausage""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+колбаски/сосиски,"[""sausage""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,2
+красный виноград,"[""grapes""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+красный лук,"[""onions""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,4
+красный перец,"[""bell peppers""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,3
+крошки,"[""unresolved:крошки""]",unresolved,Нет надёжного соответствия; не засчитывается как TP,1
+кубики обжаренного тофу или сыра,"[""ambiguous:кубики обжаренного тофу или сыра""]",ambiguous,Альтернативы не выбираются по эталону,1
+кукуруза,"[""corn""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,2
+кукуруза (кусочек початка),"[""corn""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+кукуруза вареная,"[""corn""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,9
+кумкваты,"[""kumquat""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+куриная голень жареная,"[""chicken""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+куриная грудка,"[""chicken""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,2
+куриная грудка в панировке,"[""chicken""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+куриная грудка отварная,"[""chicken""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+куриное мясо,"[""chicken""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+куриное мясо в панировке,"[""chicken""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+куриное мясо с овощами,"[""chicken""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+куриное филе,"[""chicken""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,5
+куриное филе в соусе,"[""chicken"", ""sauce""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+куриное филе запеченное,"[""chicken""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,8
+куриное филе обжаренное,"[""chicken""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,4
+куриное филе отварное или запеченное,"[""ambiguous:куриное филе отварное или запеченное""]",ambiguous,Альтернативы не выбираются по эталону,2
+куриные голени с зеленью,"[""chicken""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+курица,"[""chicken""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+курица в томатном соусе,"[""chicken"", ""sauce"", ""tomatoes""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,2
+курица/мясо,"[""chicken""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+кусок жареного мяса,"[""meat""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+кусок пиццы (сырная),"[""pizza""]",food_identity,Пицца целиком; рецепт не разворачивается,1
+кусок пиццы (тесто и сыр),"[""pizza""]",food_identity,Пицца целиком; рецепт не разворачивается,1
+"кусок пиццы (тесто, сыр, соус)","[""pizza""]",food_identity,Пицца целиком; рецепт не разворачивается,1
+кусочек консервированного ананаса,"[""pineapple""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+кусочек лазаньи или пиццы,"[""ambiguous:кусочек лазаньи или пиццы""]",ambiguous,Альтернативы не выбираются по эталону,1
+кусочек лазаньи/запеканки,"[""pecans""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+кусочек мяса/птицы,"[""meat""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+кусочек пиццы,"[""pizza""]",food_identity,Пицца целиком; рецепт не разворачивается,6
+кусочек пиццы (тесто и сыр),"[""pizza""]",food_identity,Пицца целиком; рецепт не разворачивается,1
+"кусочек пиццы (тесто, соус, сыр)","[""pizza""]",food_identity,Пицца целиком; рецепт не разворачивается,1
+кусочек пиццы пепперони,"[""pizza""]",food_identity,Пицца целиком; рецепт не разворачивается,1
+кусочек пиццы с пепперони,"[""pizza""]",food_identity,Пицца целиком; рецепт не разворачивается,1
+кусочек пиццы с сыром,"[""pizza""]",food_identity,Пицца целиком; рецепт не разворачивается,1
+кусочек фрукта/овоща (похоже на сердцевину или срез плода),"[""unresolved:кусочек фрукта/овоща (похоже на сердцевину или срез плода)""]",unresolved,Нет надёжного соответствия; не засчитывается как TP,1
+кусочки белой рыбы или курицы в панировке,"[""ambiguous:кусочки белой рыбы или курицы в панировке""]",ambiguous,Альтернативы не выбираются по эталону,1
+кусочки куриного филе,"[""chicken""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,2
+кусочки куриного филе в панировке,"[""chicken""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+кусочки курицы или рыбы в томатном соусе,"[""ambiguous:кусочки курицы или рыбы в томатном соусе""]",ambiguous,Альтернативы не выбираются по эталону,1
+кусочки курицы с зеленью,"[""chicken""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+кусочки курицы с овощами,"[""chicken""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+кусочки моркови,"[""carrot""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+кусочки мяса (свинина или говядина) в соусе,"[""ambiguous:кусочки мяса (свинина или говядина) в соусе""]",ambiguous,Альтернативы не выбираются по эталону,1
+кусочки мяса/рыбы в соусе с кунжутом,"[""ambiguous:кусочки мяса/рыбы в соусе с кунжутом""]",ambiguous,Альтернативы не выбираются по эталону,1
+кусочки обжаренного сыра или тофу,"[""ambiguous:кусочки обжаренного сыра или тофу""]",ambiguous,Альтернативы не выбираются по эталону,1
+кусочки обжаренного хлеба или картофеля,"[""ambiguous:кусочки обжаренного хлеба или картофеля""]",ambiguous,Альтернативы не выбираются по эталону,1
+кусочки пиццы,"[""pizza""]",food_identity,Пицца целиком; рецепт не разворачивается,1
+кусочки рыбы или тофу в панировке,"[""ambiguous:кусочки рыбы или тофу в панировке""]",ambiguous,Альтернативы не выбираются по эталону,1
+кусочки хурмы,"[""persimmon""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+листовой салат,"[""lettuce""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,2
+листовой салат и зелень,"[""lettuce""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+листовой салат с заправкой,"[""lettuce"", ""sauce""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+листовой салат с морковью,"[""carrot"", ""lettuce""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+листок шпината,"[""spinach""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+листья салата,"[""lettuce""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,7
+листья шпината или мангольда,"[""ambiguous:листья шпината или мангольда""]",ambiguous,Альтернативы не выбираются по эталону,1
+листья шпината/салата,"[""spinach""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+лосось запеченный,"[""salmon""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,3
+майонезный соус,"[""mayonnaise""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+макароны пенне,"[""pasta""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,2
+малина,"[""raspberries""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,8
+малина и ежевика,"[""blackberries"", ""raspberries""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+манго,"[""mangos""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,2
+мандарин,"[""mandarin oranges""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,10
+маслины,"[""olives""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,2
+масло для выпекания,"[""cooking oil"", ""pecans""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+масло для жарки,"[""cooking oil""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,15
+масло для жарки/запекания,"[""ambiguous:масло для жарки/запекания""]",ambiguous,Альтернативы не выбираются по эталону,4
+масло для жарки/заправки,"[""ambiguous:масло для жарки/заправки""]",ambiguous,Альтернативы не выбираются по эталону,1
+масло для жарки/приготовления,"[""cooking oil""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+масло для жарки/приправы,"[""cooking oil""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+масло для запекания,"[""cooking oil"", ""pecans""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+масло для обжаривания,"[""cooking oil""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+масло для обжарки,"[""cooking oil""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+масло для обжарки/запекания,"[""ambiguous:масло для обжарки/запекания""]",ambiguous,Альтернативы не выбираются по эталону,1
+масло растительное,"[""vegetable oil""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,4
+масло/соус,"[""ambiguous:масло/соус""]",ambiguous,Не определено масло или соус,2
+масло/соус для жарки и заправки,"[""ambiguous:масло/соус для жарки и заправки""]",ambiguous,Не определено масло или соус,1
+масло/соус при приготовлении,"[""ambiguous:масло/соус при приготовлении""]",ambiguous,Не определено масло или соус,1
+микс салат,"[""mixed greens""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+микс салата,"[""mixed greens""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,3
+микс салата (листовой и лолло росса),"[""mixed greens""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+"микс салата (руккола, беби-шпинат, мангольд)","[""arugula"", ""chard"", ""mangos"", ""mixed greens"", ""spinach""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+"микс салата (фризе, рукола)","[""arugula"", ""mixed greens""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+микс салата и брокколи,"[""broccoli"", ""mixed greens""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+микс салатных листьев,"[""mixed greens""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,3
+микс салатных листьев (руккола),"[""arugula"", ""mixed greens""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+"микс салатных листьев (фризе, руккола)","[""arugula"", ""mixed greens""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+микс салатных листьев с морковью,"[""carrot"", ""mixed greens""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+миндаль,"[""almonds""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,24
+мини-пицца с сыром и луком,"[""pizza""]",food_identity,Пицца целиком; рецепт не разворачивается,1
+молодой картофель запеченный,"[""potatoes""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+морковь,"[""carrot""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,14
+морковь вареная,"[""carrot""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,5
+морковь запеченная,"[""carrot""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+морковь и красный лук,"[""carrot"", ""onions""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+морковь натертая,"[""carrot""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+морковь отварная,"[""carrot""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+морковь свежая,"[""carrot""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,2
+морковь тертая,"[""carrot""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,7
+моцарелла или мягкий сыр,"[""ambiguous:моцарелла или мягкий сыр""]",ambiguous,Альтернативы не выбираются по эталону,1
+мягкий сыр (типа моцареллы или брынзы),"[""cheese""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+мясная котлета с соусом,"[""meat"", ""sauce""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+мясные тефтели,"[""meat""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,2
+"мясо (вероятно, свинина или говядина)","[""meat""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+"мясо (свинина/говядина), тушеное","[""meat""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+мясо в глазури (вероятно курица или свинина),"[""meat""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+мясо в соусе,"[""meat"", ""sauce""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+мясо обжаренное,"[""meat""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+нут,"[""chickpeas""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+нут (отварной),"[""chickpeas""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+нутовый горошек,"[""chickpeas""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+обжаренное мясо или птица,"[""ambiguous:обжаренное мясо или птица""]",ambiguous,Альтернативы не выбираются по эталону,1
+обжаренные баклажаны,"[""eggplant""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,2
+обжаренные кусочки рыбы или тофу в панировке,"[""ambiguous:обжаренные кусочки рыбы или тофу в панировке""]",ambiguous,Альтернативы не выбираются по эталону,1
+обжаренный картофель,"[""potatoes""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,2
+"овощи (помидор, огурец, морковь, перец)","[""carrot"", ""cucumbers"", ""tomatoes""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+"овощи гриль (перец, томат, цукини)","[""tomatoes"", ""zucchini""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+овощи гриль с зеленью,"[""unresolved:овощи гриль с зеленью""]",unresolved,Нет надёжного соответствия; не засчитывается как TP,1
+"овощи и ягоды (томат, черника)","[""blueberries"", ""tomatoes""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+овощной гарнир с бобовыми,"[""generic vegetables""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+овощной гарнир с зеленью,"[""unresolved:овощной гарнир с зеленью""]",unresolved,Нет надёжного соответствия; не засчитывается как TP,1
+овощные кусочки,"[""generic vegetables""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+огурец,"[""cucumbers""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,9
+оливки,"[""olives""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,10
+оливковое масло,"[""olive oil""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,5
+оливковое масло (заправка),"[""olive oil""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+отварная цветная капуста,"[""cauliflower""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+отварной белый рис,"[""white rice""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,2
+отварной рис,"[""rice""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,3
+панировка или соус,"[""ambiguous:панировка или соус""]",ambiguous,Альтернативы не выбираются по эталону,1
+папайя или тыква,"[""ambiguous:папайя или тыква""]",ambiguous,Альтернативы не выбираются по эталону,1
+пармезан,"[""parmesan cheese""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,3
+паста пенне с соусом песто и шпинатом,"[""pasta"", ""pesto"", ""spinach""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+пепперони,"[""pepperoni""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,2
+перец болгарский зеленый,"[""bell peppers""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+перец болгарский красный,"[""bell peppers""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+персик/манго,"[""mangos""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+пицца,"[""pizza""]",food_identity,Пицца целиком; рецепт не разворачивается,2
+пицца (кусок),"[""pizza""]",food_identity,Пицца целиком; рецепт не разворачивается,4
+пицца (кусочек),"[""pizza""]",food_identity,Пицца целиком; рецепт не разворачивается,2
+"пицца (тесто, сыр, соус)","[""pizza""]",food_identity,Пицца целиком; рецепт не разворачивается,2
+пицца Маргарита (кусочек),"[""pizza""]",food_identity,Пицца целиком; рецепт не разворачивается,1
+пицца пепперони,"[""pizza""]",food_identity,Пицца целиком; рецепт не разворачивается,1
+пицца пепперони (кусочек),"[""pizza""]",food_identity,Пицца целиком; рецепт не разворачивается,1
+пицца с пепперони,"[""pizza""]",food_identity,Пицца целиком; рецепт не разворачивается,1
+пицца с сыром и томатами,"[""pizza""]",food_identity,Пицца целиком; рецепт не разворачивается,1
+пицца/лепешка с сыром,"[""ambiguous:пицца/лепешка с сыром""]",ambiguous,Альтернативы не выбираются по эталону,1
+помидор черри,"[""cherry tomatoes""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,4
+помидоры черри,"[""cherry tomatoes""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,21
+пюре картофельное,"[""potatoes""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+растительное масло,"[""vegetable oil""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,36
+растительное масло (в приготовлении),"[""vegetable oil""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+растительное масло (в тесте/сыре),"[""vegetable oil""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+растительное масло (для жарки),"[""vegetable oil""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,3
+растительное масло (для запекания),"[""vegetable oil""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+растительное масло (для обжарки или заправки),"[""vegetable oil""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+растительное масло (для обжарки),"[""vegetable oil""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,2
+растительное масло (заправка салата),"[""vegetable oil""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+растительное масло (заправка),"[""vegetable oil""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,11
+растительное масло / заправка,"[""ambiguous:растительное масло / заправка""]",ambiguous,Не определено масло или соус,1
+растительное масло для жарки,"[""vegetable oil""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,13
+растительное масло для жарки/запекания,"[""vegetable oil""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+растительное масло для жарки/заправки,"[""ambiguous:растительное масло для жарки/заправки""]",ambiguous,Не определено масло или соус,1
+растительное масло для запекания,"[""vegetable oil""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+растительное масло для заправки и жарки,"[""vegetable oil""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+растительное масло для обжарки,"[""vegetable oil""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+растительное масло/заправка,"[""ambiguous:растительное масло/заправка""]",ambiguous,Не определено масло или соус,1
+растительное масло/соус,"[""ambiguous:растительное масло/соус""]",ambiguous,Не определено масло или соус,1
+растительное масло/соус в салате,"[""ambiguous:растительное масло/соус в салате""]",ambiguous,Не определено масло или соус,1
+редис,"[""radishes""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,3
+ржаные тосты/хлебцы,"[""ambiguous:ржаные тосты/хлебцы""]",ambiguous,Альтернативы не выбираются по эталону,1
+рис,"[""rice""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,3
+рис бурый,"[""brown rice""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+рис бурый или дикий,"[""ambiguous:рис бурый или дикий""]",ambiguous,Альтернативы не выбираются по эталону,1
+рис коричневый отварной,"[""brown rice""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+рис отварной,"[""rice""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,5
+рис с добавками,"[""rice""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+рис с куркумой,"[""rice""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,2
+рис с обжаркой,"[""fried rice""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+ростки сои,"[""soy sprouts""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+руккола,"[""arugula""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,4
+руккола и микс салатных листьев,"[""arugula"", ""mixed greens""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+руккола и шпинат,"[""arugula"", ""spinach""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+руккола/зелень,"[""arugula""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+рукола,"[""arugula""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+рукола и листья кейла,"[""arugula"", ""kale""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+рыба,"[""fish""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+рыба в панировке,"[""fish""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+рыба запеченная с начинкой,"[""fish""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+рыба запеченная с соусом,"[""fish"", ""sauce""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+рыба с зерновыми,"[""fish""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+салат Ромэн (листья),"[""lettuce""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+"салат Цезарь (листья салата, сыр, сухарики, соус)","[""caesar salad"", ""cheese"", ""croutons"", ""lettuce""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+салат Цезарь с соусом,"[""caesar salad""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+салат из капусты и брокколи,"[""broccoli"", ""cabbage""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,2
+салат из капусты/листьев с заправкой,"[""ambiguous:салат из капусты/листьев с заправкой""]",ambiguous,Альтернативы не выбираются по эталону,1
+салат из листьев салата,"[""lettuce""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+салат из микса зелени и капусты,"[""cabbage""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+салат из шпината и овощей,"[""spinach""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+салат микс (листья),"[""mixed greens""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+салат ромэн/айсберг,"[""lettuce""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+салат с заправкой,"[""sauce""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,2
+салат с курицей и майонезом,"[""chicken"", ""mayonnaise""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+салатный микс (листья салата),"[""lettuce"", ""mixed greens""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+свежий шпинат,"[""spinach""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+свекла или темные овощи,"[""ambiguous:свекла или темные овощи""]",ambiguous,Альтернативы не выбираются по эталону,1
+свинина запеченная,"[""pork""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+сельдерей,"[""celery""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,2
+сельдерей/огурцы,"[""ambiguous:сельдерей/огурцы""]",ambiguous,Альтернативы не выбираются по эталону,1
+скрэмбл из тофу или яиц с овощами,"[""ambiguous:скрэмбл из тофу или яиц с овощами""]",ambiguous,Альтернативы не выбираются по эталону,1
+сладкий картофель,"[""sweet potato""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+сливочное масло,"[""butter""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,5
+сливочное масло (для жарки яиц и моркови),"[""butter""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+сливочное масло (для жарки),"[""butter""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+сливочный сыр,"[""cream cheese""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,2
+"смесь риса с овощами (черный рис, томаты)","[""tomatoes"", ""wild rice""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+смесь салатных листьев,"[""mixed greens""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+"смесь салатных листьев (руккола, шпинат)","[""arugula"", ""mixed greens"", ""spinach""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+"смешанная зелень (рукола, шпинат)","[""arugula"", ""mixed greens"", ""spinach""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+смешанная зелень (салат),"[""mixed greens""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+"смешанные овощи (морковь, брокколи, кабачок)","[""broccoli"", ""carrot"", ""zucchini""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+"смешанный салат (капуста, морковь, зелень)","[""cabbage"", ""carrot""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+сосиски,"[""sausage""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,3
+сосиски жареные,"[""sausage""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+сосиски обжаренные,"[""sausage""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,2
+сосиски/колбаски,"[""sausage""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+соус,"[""sauce""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+соус (майонезный или сливочный),"[""sauce""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+соус Цезарь,"[""caesar dressing""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,3
+соус на основе майонеза или сливок,"[""ambiguous:соус на основе майонеза или сливок""]",ambiguous,Альтернативы не выбираются по эталону,1
+соус цезарь,"[""caesar dressing""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+соус/заправка для салата (майонезный тип),"[""sauce""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+спагетти,"[""pasta""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,2
+спагетти отварные,"[""pasta""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+спаржа,"[""asparagus""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,7
+стебель сельдерея,"[""celery""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+стручковая фасоль,"[""green beans""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,5
+сухарики,"[""croutons""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,4
+сухофрукты (финики),"[""dates""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+сушеные или вяленые овощи/фрукты (похожи на баклажан/инжир),"[""ambiguous:сушеные или вяленые овощи/фрукты (похожи на баклажан/инжир)""]",ambiguous,Альтернативы не выбираются по эталону,1
+сыр (тертый или кусочками в салате),"[""cheese""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+сыр Пармезан,"[""parmesan cheese""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+сыр моцарелла,"[""mozzarella cheese""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,10
+сыр пармезан,"[""parmesan cheese""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+сыр фета,"[""feta cheese""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+творог,"[""cottage cheese""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,3
+тесто для пиццы,"[""pizza""]",food_identity,Пицца целиком; рецепт не разворачивается,10
+томат черри,"[""cherry tomatoes""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,2
+томатный соус,"[""tomato sauce""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,11
+томатный соус с маслом,"[""tomato sauce""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+томаты черри,"[""cherry tomatoes""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,7
+тофу,"[""tofu""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,3
+тофу обжаренный с овощами,"[""tofu""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+тофу с овощами,"[""tofu""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+тофу/сыр,"[""ambiguous:тофу/сыр""]",ambiguous,Альтернативы не выбираются по эталону,1
+тунец консервированный в собственном соку,"[""tuna""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+тушеная капуста бок-чой,"[""bok choy""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+тыква,"[""squash""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+фасоль,"[""beans""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,2
+"филе рыбы (например, сельдь или скумбрия)","[""fish""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+цветная капуста,"[""cauliflower""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,3
+цветная капуста вареная,"[""cauliflower""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+цукини,"[""zucchini""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,2
+цукини и брокколи,"[""broccoli"", ""zucchini""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+цукини и желтая тыква,"[""squash"", ""zucchini""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+цукини и перец,"[""zucchini""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+цукини/кабачок,"[""zucchini""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,3
+черника,"[""blueberries""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,3
+черника и ежевика,"[""blackberries"", ""blueberries""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,2
+черника/голубика,"[""blueberries""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+шампиньоны,"[""mushroom""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,3
+шоколадный драже / миндаль в шоколаде,"[""almonds""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+шпинат,"[""spinach""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,19
+шпинат и морковь,"[""carrot"", ""spinach""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,2
+шпинат и руккола,"[""arugula"", ""spinach""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+шпинат или листовая зелень,"[""ambiguous:шпинат или листовая зелень""]",ambiguous,Альтернативы не выбираются по эталону,1
+шпинат или микс салата,"[""ambiguous:шпинат или микс салата""]",ambiguous,Альтернативы не выбираются по эталону,1
+шпинат с зеленью,"[""spinach""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+шпинат с морковью,"[""carrot"", ""spinach""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+шпинат свежий,"[""spinach""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+шпинат/микс салата,"[""ambiguous:шпинат/микс салата""]",ambiguous,Альтернативы не выбираются по эталону,1
+яблоко,"[""apple""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,17
+яблоко зеленое,"[""apple""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+"ягоды (ежевика, малина)","[""blackberries"", ""raspberries""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+"ягоды (малина, ежевика)","[""blackberries"", ""raspberries""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,2
+яичница-болтунья,"[""eggs""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,13
+яйца вскрамбл,"[""eggs""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1
+яйцо вареное,"[""eggs""]",food_identity,Перевод/синоним/нарезка/приготовление; названия нормализованы,1

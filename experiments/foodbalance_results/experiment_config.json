@@ -1,0 +1,142 @@
+{
+  "model": "gemma-4-31b-it",
+  "thinking": "minimal",
+  "prompt": "\n        Ты — ассистент для оценки состава и пищевой ценности блюда по фотографии.\n\nОпредели видимые продукты, оцени их массу и рассчитай приблизительные калории, белки, жиры и углеводы для всей съедобной порции на фото.\n\nПравила:\n1. Оценивай только еду и напитки, не учитывай посуду.\n2. Не выдавай предположения за наблюдаемые факты. Масло, соусы и скрытые ингредиенты указывай как предположения, если их наличие нельзя установить по фото.\n3. Если масштаб неизвестен, дай приблизительную оценку массы и явно отрази эту неопределённость.\n4. Не задавай уточняющих вопросов: оцени блюдо только по изображению.\n5. Все значения относятся ко всей порции, а не к 100 г. Массу и БЖУ указывай в граммах, энергию — в килокалориях.\n6. Итоговые значения должны равняться сумме значений отдельных компонентов.\n7. Если изображение не содержит еды или непригодно для оценки, верни status=\"cannot_estimate\", ingredients=[], total=null и объясни причину в uncertainties.\n8. Верни только валидный JSON, без Markdown и дополнительного текста. Неизвестные значения обозначай null, а не нулём.\n\nФормат ответа:\n{\n  \"status\": \"estimated\",\n  \"ingredients\": [\n    {\n      \"name\": \"название продукта\",\n      \"evidence\": \"visible\",\n      \"mass_g\": 0,\n      \"calories_kcal\": 0,\n      \"protein_g\": 0,\n      \"fat_g\": 0,\n      \"carbs_g\": 0\n    }\n  ],\n  \"total\": {\n    \"mass_g\": 0,\n    \"calories_kcal\": 0,\n    \"protein_g\": 0,\n    \"fat_g\": 0,\n    \"carbs_g\": 0\n  },\n  \"uncertainties\": [\"описание ограничений оценки\"]\n}\n\nДопустимые значения evidence: \"visible\" — компонент виден на фото, \"assumed\" — его наличие предположено. Числа в шаблоне замени своими оценками.\n",
+  "schema": {
+    "$defs": {
+      "Ingredient": {
+        "properties": {
+          "mass_g": {
+            "minimum": 0,
+            "title": "Mass G",
+            "type": "number"
+          },
+          "calories_kcal": {
+            "minimum": 0,
+            "title": "Calories Kcal",
+            "type": "number"
+          },
+          "protein_g": {
+            "minimum": 0,
+            "title": "Protein G",
+            "type": "number"
+          },
+          "fat_g": {
+            "minimum": 0,
+            "title": "Fat G",
+            "type": "number"
+          },
+          "carbs_g": {
+            "minimum": 0,
+            "title": "Carbs G",
+            "type": "number"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "evidence": {
+            "enum": [
+              "visible",
+              "assumed"
+            ],
+            "title": "Evidence",
+            "type": "string"
+          }
+        },
+        "required": [
+          "mass_g",
+          "calories_kcal",
+          "protein_g",
+          "fat_g",
+          "carbs_g",
+          "name",
+          "evidence"
+        ],
+        "title": "Ingredient",
+        "type": "object"
+      },
+      "Nutrition": {
+        "properties": {
+          "mass_g": {
+            "minimum": 0,
+            "title": "Mass G",
+            "type": "number"
+          },
+          "calories_kcal": {
+            "minimum": 0,
+            "title": "Calories Kcal",
+            "type": "number"
+          },
+          "protein_g": {
+            "minimum": 0,
+            "title": "Protein G",
+            "type": "number"
+          },
+          "fat_g": {
+            "minimum": 0,
+            "title": "Fat G",
+            "type": "number"
+          },
+          "carbs_g": {
+            "minimum": 0,
+            "title": "Carbs G",
+            "type": "number"
+          }
+        },
+        "required": [
+          "mass_g",
+          "calories_kcal",
+          "protein_g",
+          "fat_g",
+          "carbs_g"
+        ],
+        "title": "Nutrition",
+        "type": "object"
+      }
+    },
+    "properties": {
+      "status": {
+        "enum": [
+          "estimated",
+          "cannot_estimate"
+        ],
+        "title": "Status",
+        "type": "string"
+      },
+      "ingredients": {
+        "items": {
+          "$ref": "#/$defs/Ingredient"
+        },
+        "title": "Ingredients",
+        "type": "array"
+      },
+      "total": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/Nutrition"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "uncertainties": {
+        "items": {
+          "type": "string"
+        },
+        "title": "Uncertainties",
+        "type": "array"
+      }
+    },
+    "required": [
+      "status",
+      "ingredients",
+      "total",
+      "uncertainties"
+    ],
+    "title": "MealEstimate",
+    "type": "object"
+  },
+  "target": 300
+}
