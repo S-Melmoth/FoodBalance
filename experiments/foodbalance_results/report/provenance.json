@@ -1,0 +1,37 @@
+{
+  "bootstrap_B": 5000,
+  "seed": 42,
+  "date": "2026-11-28",
+  "files": {
+    "nutrition5k_dataset_metadata_dish_metadata_cafe1.csv": "881df31f27c2343d0ce219964527e0796f6ddadd60701ce6840fa801e8c2a960",
+    "answers.csv": "93ce98dfe72016596a52277f334336e9b79998b7db4909adfb420403a8a35bbc",
+    "answers_with_mass.csv": "add41a17f97b4b98875b8600c684f62612bfc6cf3aaa0bc36830afc17975c1bf",
+    "answers_with_ingredients.csv": "873bc53a10bec5f81c4b9ae3622d5e5d2651a8200fb4c2c17e9953c92d46289c",
+    "foodbalance_results/sample_ids.json": "9ea494f29d3010a4a37ff21dae7f1d80056bf05e5391cbeee9ca4a37af85fe31",
+    "foodbalance_results/recognition/visual_reference.json": "330d4eb1af1a258cfe39a4ba83ace3c12c2176a70427c73df5449e43ede8503a",
+    "cv_t4_previous300_v1-20261124T210024Z-1-001.zip": "403145d2ab68ee8ae3daf5f6a31a032adb815f86bbab3d794c17aa87787ab6a6"
+  },
+  "cv_config": {
+    "pipeline_version": 1,
+    "sample_mode": "previous",
+    "target": 300,
+    "seed": 42,
+    "seg_repo": "mericberktas/foodseg-models",
+    "seg_revision": "7d47191a61720eb5a36ec4ad044a0cbc1c43cf94",
+    "min_area_fraction": 0.005,
+    "seg_size": [
+      512,
+      768
+    ],
+    "nutrition_sha256": "1655af4d2254aab6537a96826a19e543cd42d57815d57a00f0a375921188652d",
+    "nutrition_preprocessing": "RGB resize224 ImageNet, no modifiers"
+  },
+  "cv_environment": {
+    "python": "3.13.16 (main, Oct  1 2026, 15:40:24) [GCC 13.3.0]",
+    "torch": "2.14.1+cu130",
+    "torchvision": "0.29.1+cu130",
+    "gpu": "Tesla T4"
+  },
+  "annotation_source": "AI visual review assisted by Nutrition5k metadata",
+  "human_reviewed_n": 0
+}

@@ -1,0 +1,1007 @@
+predicted_name,canonical_names,reviewed,occurrences
+ bagel slice,[],no,1
+ mango,[],no,1
+// еженедельное обновление еды,[],no,1
+////,[],no,1
+////////,[],no,1
+Apple chunks,[],no,2
+Asparagus,"[""asparagus""]",yes,1
+Avocado,"[""avocado""]",yes,1
+Baby spinach,[],no,2
+Bacon,"[""bacon""]",yes,3
+Beef steak,[],no,1
+Black olives,[],no,1
+Blueberries,"[""blueberries""]",yes,1
+Breaded chicken breast,[],no,1
+Broccoli,"[""broccoli""]",yes,1
+Brussels sprouts,"[""brussels sprouts""]",yes,2
+Butter,"[""butter""]",yes,1
+Cauliflower,"[""cauliflower""]",yes,1
+Cheese pastry/pizza slice,[],no,1
+Cheese pizza slice,[],no,1
+Cherry tomato,"[""cherry tomatoes""]",yes,1
+Chia pudding (chia seeds and milk),[],no,1
+Chia pudding (milk-based),[],no,1
+Chicken breast,"[""chicken breast""]",yes,1
+Coleslaw/Dressing,[],no,1
+Cooked buckwheat,[],no,1
+Cooked carrots,[],no,1
+Cooked meat pieces,[],no,1
+Cooked rice,[],no,1
+Cooked white rice,[],no,1
+Cooking oil,[],no,5
+Cooking oil/dressing,[],no,2
+Cooking oil/marinade,[],no,1
+Cooking oils/fats in roasting,[],no,1
+Corn on the cob,"[""corn on the cob""]",yes,2
+Corn on the cob pieces,[],no,1
+Cream cheese,"[""cream cheese""]",yes,2
+Creamy dressing (assumed mayonnaise/oil based),[],no,1
+Cucumber and carrot strips,[],no,1
+Dressing/Oil,[],no,1
+English muffin,[],no,2
+Fried potatoes and bread cubes,[],no,1
+Greek yogurt,"[""greek yogurt""]",yes,1
+Green onions and garnish,[],no,1
+Grilled chicken,"[""grilled chicken""]",yes,1
+Grilled chicken breast pieces,[],no,1
+Grilled pork,"[""pork""]",yes,1
+Iceberg lettuce,[],no,2
+Kalamata olives,[],no,1
+Kale and chickpea salad,[],no,1
+Kale or broccoli salad with cheese,[],no,1
+Leafy green salad with carrots,[],no,1
+Macaroni and cheese,[],no,1
+"Mixed fresh salad (lettuce, cucumber, tomato, bell pepper)",[],no,1
+Mixed green salad,[],no,1
+"Mixed greens (lettuce, spinach)",[],no,1
+"Mixed greens (spinach, broccoli)",[],no,1
+Mixed salad greens,[],no,1
+Mixed salad greens and cherry tomato,[],no,1
+Mixed salad with creamy dressing,[],no,1
+"Mixed vegetables (cucumber, tomato, carrot)",[],no,1
+Olive oil (dressing),[],no,1
+Open-faced sandwiches with spread,[],no,1
+Pizza piece,[],no,2
+Pizza slice,[],no,2
+Pizza slice with cheese and tomato,[],no,1
+Pizza slices (cheese and tomato),[],no,1
+"Pizza slices (crust, cheese, onion, tomato sauce)",[],no,1
+Red bell pepper and green onions,[],no,1
+Red onion,[],no,1
+Roasted brussels sprouts,[],no,1
+Roasted carrots and olives,[],no,1
+Roasted carrots and potatoes,[],no,1
+Roasted chicken leg,[],no,1
+Roasted chicken piece,[],no,1
+Roasted eggplant,[],no,2
+Roasted meat piece,[],no,1
+Roasted potatoes,"[""roasted potatoes""]",yes,4
+Roasted pumpkin and eggplant,[],no,1
+Roasted sweet potato,[],no,3
+Salad dressing (creamy),[],no,1
+Salad dressing/oil,[],no,1
+Salmon,"[""salmon""]",yes,1
+Salmon fillet,[],no,1
+Scrambled eggs,"[""scrambled eggs""]",yes,1
+Seasoned yellow rice,[],no,1
+Spinach,[],no,2
+Spinach and mixed greens,[],no,2
+Steamed cauliflower,[],no,1
+Strawberries,"[""strawberries""]",yes,2
+Strawberries and mandarin,[],no,1
+Tofu,"[""tofu""]",yes,1
+Tofu cubes,[],no,1
+Tofu or Chicken breast pieces,[],no,1
+Tofu or chicken breast pieces,[],no,1
+almonds,"[""almonds""]",yes,6
+apple,"[""apple""]",yes,5
+apple pieces,[],no,1
+apple slices,[],no,1
+arugula,"[""arugula""]",yes,1
+arugula and spinach mix,[],no,1
+arugula/mixed greens,[],no,1
+asparagus,"[""asparagus""]",yes,3
+avocado,"[""avocado""]",yes,2
+baby potatoes,[],no,2
+baby spinach,[],no,3
+bacon,"[""bacon""]",yes,7
+bagel half,[],no,1
+baked chicken breast,[],no,1
+baked chicken breast with breading,[],no,1
+baked fish fillet,[],no,2
+baked meat,[],no,1
+baked salmon,[],no,1
+beef,"[""beef""]",yes,1
+beef steak,[],no,2
+beef steak slices,[],no,1
+bell pepper,[],no,1
+black olives,[],no,2
+blackberries,"[""blackberries""]",yes,6
+blackberry,[],no,2
+blueberries,"[""blueberries""]",yes,3
+blueberries and blackberries,[],no,1
+blueberries and raspberry,[],no,1
+blueberry,[],no,1
+boiled carrots,[],no,2
+boiled cauliflower,[],no,1
+boiled egg,[],no,2
+boiled egg whites,[],no,1
+boiled eggs,[],no,1
+boiled potatoes,[],no,3
+bok choy,"[""bok choy""]",yes,1
+bok choy (leafy greens),[],no,1
+breaded chicken breast,[],no,1
+breaded chicken cutlets,[],no,1
+breaded chicken fillet,[],no,1
+breakfast sausages,[],no,1
+broccoli,"[""broccoli""]",yes,19
+brown gravy sauce,[],no,1
+brown rice,"[""brown rice""]",yes,3
+brown rice with corn,[],no,2
+brown rice with vegetables,[],no,1
+brussels sprouts roasted,[],no,1
+buckwheat,[],no,1
+butter,"[""butter""]",yes,1
+butter for frying,[],no,1
+butter/oil for eggs,[],no,1
+butternut squash,[],no,1
+cabbage and carrot salad,[],no,1
+cabbage and carrot slaw,[],no,1
+cabbage salad,[],no,1
+cabbage/coleslaw mix,[],no,1
+caesar salad,"[""caesar salad""]",yes,1
+carrot,"[""carrot""]",yes,3
+carrot piece,[],no,1
+carrot shreds,[],no,2
+carrot strips,[],no,1
+carrots,[],no,8
+cauliflower,"[""cauliflower""]",yes,7
+cauliflower florets,[],no,1
+celery,"[""celery""]",yes,1
+celery/greens,[],no,1
+champignons,[],no,2
+cheese pizza slice,[],no,3
+cheese pizza slices,[],no,2
+cherry tomato,"[""cherry tomatoes""]",yes,5
+cherry tomatoes,"[""cherry tomatoes""]",yes,15
+chicken breast,"[""chicken breast""]",yes,2
+chicken breast in tomato sauce,[],no,1
+chicken breast with greens,[],no,1
+chicken breast with sauce,[],no,1
+"chicken breast, diced and sautéed",[],no,1
+"chicken breast, grilled","[""chicken""]",yes,1
+chicken drumsticks with herbs,[],no,1
+chicken in tomato sauce,[],no,1
+chicken salad with mayonnaise/dressing,[],no,1
+chorizo sausage,[],no,1
+cooked beef or pork,[],no,1
+cooked beef/pork meat,[],no,1
+cooked buckwheat,[],no,2
+cooked chicken piece with garnish,[],no,1
+cooked fish,[],no,1
+cooked rice,[],no,1
+cooked rice with bits,[],no,1
+cooked salmon/fish,[],no,1
+cooked white rice,[],no,4
+cooking oil,[],no,55
+cooking oil/butter,[],no,9
+cooking oil/dressing,[],no,2
+cooking oil/glaze,[],no,1
+cooking oil/sauce,[],no,3
+corn,"[""corn""]",yes,2
+corn on the cob,"[""corn on the cob""]",yes,1
+corn on the cob pieces,[],no,1
+corn on the cob slices,[],no,1
+corn slice,[],no,1
+cottage cheese,"[""cottage cheese""]",yes,4
+cream cheese,"[""cream cheese""]",yes,2
+crispbread slice,[],no,1
+cucumber,[],no,2
+cucumber/zucchini,[],no,1
+dark leafy greens,[],no,1
+dark olives,[],no,1
+dark rye bread toasts,[],no,1
+dried fruit pieces,[],no,1
+feta cheese,"[""feta cheese""]",yes,2
+fish fillet,[],no,2
+fish fillet (likely salmon or trout),[],no,1
+fresh mozzarella cheese,[],no,1
+fresh spinach,[],no,2
+fresh spinach and greens,[],no,1
+"fresh vegetable salad (cucumber, tomato, pepper, lettuce)",[],no,1
+fried bacon,[],no,5
+fried eggplant,[],no,1
+fried fish fillet,[],no,1
+fried sausage/meat strips,[],no,1
+fried tofu or vegetable sticks,[],no,1
+frying oil,[],no,1
+glazed chicken legs,[],no,1
+glazed meat/tofu piece,[],no,1
+grapes,"[""grapes""]",yes,4
+green beans,"[""green beans""]",yes,6
+green bell pepper,[],no,1
+green grape,[],no,1
+green herbs,[],no,1
+green herbs/spinach,[],no,1
+green herbs/vegetables,[],no,1
+green leafy vegetables,[],no,1
+greens/arugula,[],no,1
+grilled chicken breast,"[""chicken""]",yes,9
+grilled chicken breast chunks,[],no,1
+grilled chicken breast cubes,[],no,1
+grilled chicken breast pieces,[],no,1
+grilled chicken breast with coating,[],no,1
+grilled chicken or meat,[],no,1
+grilled chicken pieces,[],no,1
+grilled eggplant,[],no,1
+grilled meat/beef pieces,[],no,1
+grilled pork,"[""pork""]",yes,1
+grilled salmon,[],no,1
+hash browns,"[""hash browns""]",yes,1
+hash browns / potato mix,[],no,1
+hash browns/fried potatoes,[],no,1
+honeydew melon,[],no,1
+iceberg lettuce,[],no,1
+kalamata olives,[],no,4
+kale and chickpea salad,[],no,1
+kale/spinach puree,[],no,1
+kimchi,"[""kimchi""]",yes,2
+leafy green vegetables,[],no,1
+leafy greens,[],no,1
+leafy greens/garnish,[],no,1
+lettuce,"[""lettuce""]",yes,3
+lettuce mix,[],no,1
+lettuce salad,[],no,2
+lettuce/greens,[],no,1
+mango,[],no,2
+mango or pineapple pieces,[],no,1
+mango/yellow pepper,[],no,1
+mashed potatoes,[],no,2
+meat,[],no,1
+meat (likely pork or beef),[],no,1
+meat (pork or beef),[],no,1
+meat and cabbage stir-fry,[],no,1
+meat pieces,[],no,1
+meatballs with grains,[],no,1
+melon pieces,[],no,1
+melted cheese,[],no,1
+mini pizza / flatbread with cheese and tomato,[],no,1
+mini pizza slices,[],no,1
+mini pizza slices with cheese and onions,[],no,1
+mini sausages,[],no,1
+mix of salad greens,[],no,1
+mix of salad leaves,[],no,2
+"mix of salad leaves (lettuce, lollo rosso)",[],no,1
+"mixed berries (raspberries, blackberries)",[],no,2
+mixed green salad,[],no,3
+mixed green salad with carrots,[],no,1
+mixed greens/arugula,[],no,1
+"mixed salad (broccoli, spinach, carrots, cucumber)",[],no,1
+mixed salad greens,[],no,5
+"mixed salad greens (arugula, spinach)",[],no,1
+"mixed salad greens (spinach, arugula, lettuce)",[],no,1
+mixed salad greens with cherry tomato,[],no,1
+mixed salad leaves,[],no,5
+"mixed vegetables (asparagus, bell pepper, cucumber)",[],no,1
+morkov varenaya,[],no,1
+mushrooms,[],no,3
+oil for roasting,[],no,1
+oil/dressing,[],no,1
+olive oil,"[""olive oil""]",yes,1
+olive oil (assumed dressing),[],no,1
+olive oil (dressing),[],no,4
+olive oil dressing,[],no,1
+olive oil/dressing,[],no,2
+olives,"[""olives""]",yes,3
+open sandwich with chicken and cream cheese,[],no,1
+papaya/melon,[],no,1
+parmesan cheese,"[""parmesan cheese""]",yes,1
+peanut sauce,[],no,2
+pecan nut,[],no,1
+penne pasta,[],no,1
+pepperoni pizza slice,[],no,1
+pepperoni pizza slices,[],no,1
+pesto or vegetable sauce,[],no,1
+pesto sauce,[],no,1
+pesto/herb topping,[],no,1
+pickled peppers,[],no,1
+pine nuts,[],no,1
+pine nuts/seeds,[],no,1
+pineapple,"[""pineapple""]",yes,6
+pineapple chunks,[],no,5
+pizza pepperoni slice,[],no,1
+pizza slice,[],no,5
+pizza slice (cheese and tomato),[],no,1
+pizza slices,[],no,2
+pork,"[""pork""]",yes,1
+potato pieces,[],no,1
+potatoes,"[""potatoes""]",yes,1
+pulled meat,[],no,1
+pumpkin,[],no,1
+purple potatoes/beets,[],no,1
+quinoa/grains,[],no,1
+radish,[],no,1
+raspberries,"[""raspberries""]",yes,5
+raspberries and blackberries,[],no,1
+raspberry,[],no,1
+rastitelnoe maslo,[],no,1
+red bell pepper,[],no,1
+red grapes,[],no,1
+red onion,[],no,1
+rice stuffing,[],no,1
+rice with meat (pork or beef) and red onion,[],no,1
+rice/grains,[],no,1
+roast beef,[],no,1
+roasted brussels sprouts,[],no,2
+roasted carrots,[],no,3
+roasted cauliflower,[],no,1
+roasted eggplant,[],no,2
+roasted mushrooms,[],no,1
+roasted potato,[],no,1
+roasted potato and sweet potato,[],no,1
+roasted potato cubes,[],no,1
+roasted potatoes,"[""roasted potatoes""]",yes,11
+roasted pumpkin and eggplant,[],no,1
+roasted sweet potato,[],no,6
+roasted sweet potato and root vegetables,[],no,1
+romanesco broccoli,[],no,1
+rucola and mixed greens,[],no,1
+salad dressing (mayonnaise based),[],no,1
+salad dressing (oil/mayonnaise based),[],no,1
+salad dressing oil,[],no,1
+salad dressing/mayonnaise,[],no,1
+salad dressing/oil,[],no,1
+salad with creamy dressing and grains,[],no,1
+salad with dressing,[],no,1
+salmon,"[""salmon""]",yes,1
+sausage pieces,[],no,1
+sausage slices,[],no,2
+sausages,[],no,4
+sausages (plant-based or lean meat),[],no,1
+sauteed mushrooms,[],no,1
+scrambled eggs,"[""scrambled eggs""]",yes,22
+shredded carrot,[],no,1
+shredded carrots,[],no,2
+slice of cheese pizza,[],no,1
+sliced sausage,[],no,1
+smoked sausage/meat,[],no,1
+soft white cheese (feta/goat),[],no,1
+spaghetti,[],no,1
+spinach,[],no,5
+spinach and arugula,[],no,1
+spinach and carrot salad,[],no,1
+spinach and carrots,[],no,2
+spinach leaf,[],no,1
+spinach leaves,[],no,2
+spinach salad,[],no,1
+steamed broccoli,[],no,6
+steamed zucchini and broccoli,[],no,1
+steamed zucchini and yellow squash,[],no,1
+strawberries,"[""strawberries""]",yes,4
+strawberry,[],no,3
+strawberry slices,[],no,1
+sweet potato,"[""sweet potato""]",yes,2
+tofu/cheese pieces,[],no,1
+tofu/cooked protein,[],no,1
+tomato,[],no,1
+tomato sauce/slices,[],no,1
+vegetable oil,"[""vegetable oil""]",yes,3
+vegetable oil (dressing),[],no,1
+vegetable oil (for frying/dressing),[],no,1
+vegetable oil (for roasting),[],no,1
+vegetable oil / dressing,[],no,1
+vegetable oil/dressing,[],no,1
+watermelon,"[""watermelon""]",yes,7
+watermelon radish,[],no,1
+white cooked rice,"[""white rice""]",yes,2
+white fish or crab meat,[],no,1
+white rice,"[""white rice""]",yes,2
+white rice (cooked),"[""white rice""]",yes,1
+yellow rice,[],no,2
+yellow squash,[],no,1
+zucchini,"[""zucchini""]",yes,4
+zucchini and bell pepper,[],no,1
+Авокадо,"[""avocado""]",yes,3
+Ананас,[],no,1
+Ананас свежий,[],no,1
+Баклажаны жареные,[],no,1
+Баклажаны обжаренные,[],no,2
+Батат или тыква запеченная,[],no,1
+Бекон или жареное мясо,[],no,1
+Белая рыба (запеченная),[],no,1
+Болгарский перец,[],no,1
+Брокколи,"[""broccoli""]",yes,2
+Брюссельская капуста,"[""brussels sprouts""]",yes,4
+Булгур или кускус,[],no,1
+Бурый рис,[],no,1
+Бурый рис с овощами,[],no,1
+Бурый/красный рис,[],no,1
+Вафли,[],no,1
+Виноград красный и зеленый,[],no,1
+Говядина (стейк),[],no,1
+Говядина (тушеная/запеченная),[],no,1
+Говядина с топпингом из трав,[],no,1
+Говядина стейк,[],no,1
+Годжи / ягоды,[],no,1
+Грецкий орех,[],no,1
+Гречневая каша,[],no,1
+Грибы обжаренные,[],no,1
+Жареное мясо (свинина/говядина),[],no,1
+Жареные грибы,[],no,1
+Жареный бекон или мясной чипс,[],no,1
+Жареный картофель,[],no,3
+Запеченный батат/тыква,[],no,1
+Запеченный картофель и тыква,[],no,1
+Запеченный картофель или корень сельдерея,[],no,1
+Заправка (майонез/масло),[],no,1
+"Заправка (масло, соус)",[],no,1
+Заправка для салата (масляная/сливочная),[],no,1
+Зеленый перец,[],no,1
+Зеленый салат,[],no,1
+Зелень/Шпинат,[],no,1
+Зелень/салат,[],no,1
+Зерна граната или пшеничные зерна,[],no,1
+Изюм,[],no,1
+Кабачок и желтый перец,[],no,1
+Картофель запеченный,[],no,2
+Картофель отварной/запеченный,[],no,1
+Картофельное пюре и запеченный картофель,[],no,1
+Картофельные котлеты с мясом,[],no,1
+Кедровые орехи,[],no,1
+Кейл или измельченный шпинат,[],no,1
+Колбаса (нарезанная),[],no,2
+Колбаса (нарезка),[],no,1
+Колбаски,[],no,1
+Красный болгарский перец,[],no,1
+Кукуруза,[],no,2
+Кукуруза вареная/запеченная,[],no,1
+Куриная грудка,[],no,1
+"Куриная грудка, запеченная или отварная",[],no,1
+Куриное филе в панировке,[],no,1
+Куриное филе в панировке или с орехами,[],no,1
+Куриное филе обжаренное,[],no,1
+Курица в глазури,[],no,1
+Курица запеченная,[],no,1
+Курица запеченная в панировке,[],no,1
+Курица/рыба (обжаренная),[],no,1
+Кусок пиццы с пепперони,[],no,1
+Кусочек пиццы (сырная/маргарита),[],no,1
+"Кусочек пиццы (тесто, сыр, соус)",[],no,1
+Кусочки жареного мяса (свинина/говядина),[],no,1
+Кусочки курицы в соусе с кунжутом,[],no,1
+Листья салата,[],no,1
+Листья салата (айсберг),[],no,1
+Лосось запеченный,[],no,1
+Макароны отварные,[],no,1
+Макароны пенне,[],no,1
+Масло для жарки,[],no,3
+Масло для жарки/запекания,[],no,1
+Масло растительное,[],no,1
+Микс салат (листья),[],no,1
+"Микс салата (руккола, беби-листья)",[],no,1
+Микс салатных листьев,[],no,1
+"Микс салатных листьев (шпинат, руккола, лолло россо)",[],no,1
+Миндаль,"[""almonds""]",yes,3
+Морковь,[],no,5
+Морковь и зелень,[],no,1
+Морковь отварная,[],no,1
+Морковь тертая,[],no,3
+Мясное рагу с овощами,[],no,1
+Мясной паштет или террин,[],no,1
+Мясные котлеты/тефтели,[],no,1
+Мясо (похоже на шаурму/гирос),[],no,1
+"Овощи (перец, томаты)",[],no,1
+Огурец,[],no,1
+Огурцы и морковь,[],no,1
+Оливки,[],no,3
+Оливковое масло,"[""olive oil""]",yes,1
+Орехи миндаль,[],no,1
+Паста пенне с соусом песто и шпинатом,[],no,1
+Перец болгарский зеленый,[],no,1
+Перец болгарский красный,[],no,1
+Перец и лук,[],no,1
+"Пицца (тесто, сыр, томатный соус)",[],no,1
+Пицца Пепперони,[],no,3
+Помидор черри,"[""cherry tomatoes""]",yes,3
+Помидоры черри,"[""cherry tomatoes""]",yes,5
+Растительное масло,[],no,8
+Растительное масло (в составе блюд),[],no,1
+Растительное масло (для жарки),[],no,1
+Растительное масло (для жарки/запекания),[],no,1
+Растительное масло (для обжарки/заправки),[],no,1
+Растительное масло (заправка),[],no,1
+Растительное масло для жарки,[],no,2
+Растительное масло для запекания,[],no,1
+Растительное масло/заправка,[],no,1
+Растительное масло/соусы (скрытые),[],no,1
+Редис,[],no,1
+Рис бурый отварной,[],no,1
+Рис отварной,[],no,2
+Рис с приправой,[],no,1
+Ростки сои,[],no,1
+Руккола,"[""arugula""]",yes,6
+Руккола и листья салата,[],no,1
+Руккола и микс салата,[],no,1
+"Салат Цезарь (листья салата, сухарики)",[],no,1
+"Салат Цезарь (листья салата, сухарики, соус)",[],no,1
+Салат из листьев латука,[],no,1
+Салат из свежих овощей и зелени,[],no,1
+Салат латук/айсберг,[],no,1
+Салат с заправкой,[],no,1
+Салат с соусом и крупой (киноа/кус-кус),[],no,1
+Сельдь,[],no,1
+Скрембл из тофу с овощами,[],no,1
+Смесь салатных листьев,[],no,2
+"Смесь салатных листьев (латук, лолло росса)",[],no,1
+Смешанный лист салата,[],no,1
+Сосиски / Колбаски,[],no,1
+Соус Цезарь,[],no,1
+Соус майонезный/сметанный,[],no,1
+Соус на основе майонеза/сметаны,[],no,1
+Соус/заправка для салата,[],no,1
+Спаржа,[],no,1
+Стручковая фасоль,"[""green beans""]",yes,2
+Сухарики,[],no,1
+Сыр моцарелла,[],no,1
+Сыр пармезан,[],no,1
+Сырный соус,[],no,1
+Творог,"[""cottage cheese""]",yes,5
+Тесто для пиццы,[],no,1
+Томатный сок,[],no,2
+Томатный соус/овощи,[],no,1
+Томаты и желтые перец,[],no,1
+Тунец консервированный,[],no,1
+Тыква запеченная,[],no,2
+Финики,[],no,1
+Цветная капуста,[],no,7
+Цветная капуста отварная,[],no,2
+Цветьная капуста,[],no,1
+"Цезарь салат (листья салата, сыр, соус)",[],no,1
+Цезарь салат с сухариками и соусом,[],no,1
+Цукини/Кабачок,[],no,1
+Черные оливки,[],no,1
+Шпинат,[],no,4
+Шпинат и листья мангольда,[],no,1
+Шпинат с морковью,[],no,1
+Шпинат/зелень,[],no,1
+Яблоко,"[""apple""]",yes,1
+"Ягоды (ежевика, малина)",[],no,1
+Ягоды (малина и ежевика),[],no,1
+"Ягоды (черника, малина)",[],no,1
+Яичница-болтунья,[],no,3
+авокадо,"[""avocado""]",yes,8
+ананас,[],no,9
+ананас или картофель,[],no,1
+ананас свежий,[],no,1
+арбуз,"[""watermelon""]",yes,15
+аспарагус,[],no,1
+баклажаны жареные,[],no,1
+баклажаны обжаренные,[],no,1
+батат запеченный,[],no,2
+батат/тыквы,[],no,1
+бейгл,[],no,1
+бейгл (половина),[],no,1
+бекон,[],no,10
+бекон жареный,[],no,5
+бекон обжаренный,[],no,2
+бекон/ветчина,[],no,1
+белая рыба,[],no,2
+белая рыба (запеченная),[],no,1
+белая рыба (отварная или на пару),[],no,1
+белая рыба (приготовленная),[],no,1
+белый вареный рис,"[""white rice""]",yes,1
+белый рис отварной,[],no,1
+болгарский перец,[],no,3
+брокколи,"[""broccoli""]",yes,30
+"брокколи и микс салата (шпинат, морковь, огурец)",[],no,1
+брокколи или кейл с сыром,[],no,1
+брокколи отварная/на пару,[],no,2
+брокколи/цветная капуста,[],no,1
+брюссельская капуста,"[""brussels sprouts""]",yes,9
+брюссельская капуста жареная,[],no,1
+брюссельская капуста обжаренная,[],no,1
+брюссельская капуста отварная/запеченная,[],no,1
+булгур или кускус,[],no,1
+вареный или запеченный картофель,[],no,1
+вафельный рожок,[],no,1
+вафли,[],no,1
+вафля (рожок),[],no,1
+виноград,[],no,7
+виноград зеленый,[],no,3
+виноград красный,[],no,4
+виноград красный и зеленый,[],no,1
+вишня,[],no,2
+говядина,[],no,2
+говядина (приготовленная),[],no,1
+говядина запеченная,[],no,1
+говядина или свинина запеченная,[],no,1
+говядина обжаренная,[],no,1
+говядина/мясо,[],no,1
+говяжья вырезка,[],no,1
+голубика,[],no,6
+гранатовые зерна,[],no,1
+грецкий орех,[],no,2
+греческий йогурт или сметана,[],no,1
+гречка,[],no,1
+гречка отварная,[],no,1
+гречневая каша,[],no,1
+грибы (шампиньоны),[],no,1
+грудка куриная запеченная,[],no,1
+груша,[],no,4
+груша или яблоко,[],no,1
+дыня,[],no,10
+дыня/melon,[],no,1
+ежевика,"[""blackberries""]",yes,10
+ежевика и черника,[],no,1
+жареная ветчина/бекон,[],no,2
+жареная куриная голень,[],no,1
+жареная куриная грудка,[],no,1
+жареное мясо (говядина/свинина),[],no,1
+жареное мясо (курица/свинина),[],no,1
+жареное мясо (свинина),[],no,1
+жареное мясо (свинина/говядина),[],no,1
+жареное мясо с овощами,[],no,1
+жареные колбаски/сосиски,[],no,1
+жареный бекон,[],no,6
+жареный картофель,[],no,12
+запеченная капуста или овощной гарнир,[],no,1
+запеченная куриная грудка,[],no,3
+запеченная курица с овощами,[],no,1
+запеченная рыба,[],no,2
+запеченная тыква или батат,[],no,2
+"запеченное мясо (вероятно, курица или индейка)",[],no,1
+запеченное мясо/птица с соусом,[],no,1
+"запеченные овощи (тыква, батат)",[],no,1
+запеченные овощные палочки,[],no,1
+запеченный батат,[],no,1
+запеченный картофель,[],no,2
+запеченный картофель и батат,[],no,1
+запеченный лосось,[],no,2
+заправка (масло),[],no,1
+заправка (масло/соус),[],no,3
+заправка (цезарь соус),[],no,1
+заправка на масляной основе,[],no,1
+заправка на основе масла,[],no,1
+заправка/масло,[],no,1
+зеленая стручковая фасоль,[],no,1
+зеленое яблоко,[],no,1
+зеленые листовые овощи,[],no,1
+зеленые листовые овощи (шпинат/салат),[],no,1
+зеленые овощи (похоже на бок-чой),[],no,1
+зеленые овощи/салат,[],no,1
+зеленый виноград,[],no,1
+зеленый перец,[],no,3
+зеленый салат (кейл/шпинат),[],no,1
+зеленый салат / капуста кале,[],no,1
+зелень,[],no,2
+зелень (руккола),[],no,1
+зелень и овощи,[],no,2
+зелень и салат,[],no,2
+зелень и соус,[],no,1
+зелень/специи,[],no,1
+зелень/шпинат,[],no,2
+зерна граната или кус-кус,[],no,1
+измельченный чеснок,[],no,2
+изюм,[],no,3
+кабачок,[],no,1
+кабачок/огурец,[],no,1
+капуста белокочанная и красная,[],no,1
+капуста белокочанная и краснокочанная,[],no,1
+"капустный салат (белокочанная, морковь, зелень)",[],no,1
+капустный салат / овощи,[],no,1
+картофель,[],no,2
+картофель запеченный,[],no,4
+картофель или корнеплоды,[],no,2
+картофель мелкий,[],no,1
+картофель обжаренный,[],no,1
+картофель отварной,[],no,3
+картофель отварной или запеченный,[],no,1
+картофель с зеленью,[],no,1
+картофель/овощи,[],no,1
+картофельное пюре,[],no,1
+картофельные котлеты,[],no,1
+кедровые орехи,[],no,3
+кель или кудрявая капуста,[],no,1
+кимчи,[],no,2
+киноа,[],no,4
+киноа (вареная),[],no,1
+киноа или булгур,[],no,1
+клубника,"[""strawberries""]",yes,22
+клубника и черника,[],no,1
+колбаски жареные,[],no,1
+колбаски/сосиски,[],no,2
+красный виноград,[],no,1
+красный лук,[],no,4
+красный перец,[],no,3
+крошки,[],no,1
+кубики обжаренного тофу или сыра,[],no,1
+кукуруза,[],no,2
+кукуруза (кусочек початка),[],no,1
+кукуруза вареная,[],no,9
+кумкваты,[],no,1
+куриная голень жареная,[],no,1
+куриная грудка,[],no,2
+куриная грудка в панировке,[],no,1
+куриная грудка отварная,[],no,1
+куриное мясо,[],no,1
+куриное мясо в панировке,[],no,1
+куриное мясо с овощами,[],no,1
+куриное филе,[],no,5
+куриное филе в соусе,[],no,1
+куриное филе запеченное,[],no,8
+куриное филе обжаренное,[],no,4
+куриное филе отварное или запеченное,[],no,2
+куриные голени с зеленью,[],no,1
+курица,[],no,1
+курица в томатном соусе,[],no,2
+курица/мясо,[],no,1
+кусок жареного мяса,[],no,1
+кусок пиццы (сырная),[],no,1
+кусок пиццы (тесто и сыр),[],no,1
+"кусок пиццы (тесто, сыр, соус)",[],no,1
+кусочек консервированного ананаса,[],no,1
+кусочек лазаньи или пиццы,[],no,1
+кусочек лазаньи/запеканки,[],no,1
+кусочек мяса/птицы,[],no,1
+кусочек пиццы,[],no,6
+кусочек пиццы (тесто и сыр),[],no,1
+"кусочек пиццы (тесто, соус, сыр)",[],no,1
+кусочек пиццы пепперони,[],no,1
+кусочек пиццы с пепперони,[],no,1
+кусочек пиццы с сыром,[],no,1
+кусочек фрукта/овоща (похоже на сердцевину или срез плода),[],no,1
+кусочки белой рыбы или курицы в панировке,[],no,1
+кусочки куриного филе,[],no,2
+кусочки куриного филе в панировке,[],no,1
+кусочки курицы или рыбы в томатном соусе,[],no,1
+кусочки курицы с зеленью,[],no,1
+кусочки курицы с овощами,[],no,1
+кусочки моркови,[],no,1
+кусочки мяса (свинина или говядина) в соусе,[],no,1
+кусочки мяса/рыбы в соусе с кунжутом,[],no,1
+кусочки обжаренного сыра или тофу,[],no,1
+кусочки обжаренного хлеба или картофеля,[],no,1
+кусочки пиццы,[],no,1
+кусочки рыбы или тофу в панировке,[],no,1
+кусочки хурмы,[],no,1
+листовой салат,[],no,2
+листовой салат и зелень,[],no,1
+листовой салат с заправкой,[],no,1
+листовой салат с морковью,[],no,1
+листок шпината,[],no,1
+листья салата,[],no,7
+листья шпината или мангольда,[],no,1
+листья шпината/салата,[],no,1
+лосось запеченный,[],no,3
+майонезный соус,[],no,1
+макароны пенне,[],no,2
+малина,"[""raspberries""]",yes,8
+малина и ежевика,[],no,1
+манго,[],no,2
+мандарин,[],no,10
+маслины,[],no,2
+масло для выпекания,[],no,1
+масло для жарки,[],no,15
+масло для жарки/запекания,[],no,4
+масло для жарки/заправки,[],no,1
+масло для жарки/приготовления,[],no,1
+масло для жарки/приправы,[],no,1
+масло для запекания,[],no,1
+масло для обжаривания,[],no,1
+масло для обжарки,[],no,1
+масло для обжарки/запекания,[],no,1
+масло растительное,[],no,4
+масло/соус,[],no,2
+масло/соус для жарки и заправки,[],no,1
+масло/соус при приготовлении,[],no,1
+микс салат,[],no,1
+микс салата,[],no,3
+микс салата (листовой и лолло росса),[],no,1
+"микс салата (руккола, беби-шпинат, мангольд)",[],no,1
+"микс салата (фризе, рукола)",[],no,1
+микс салата и брокколи,[],no,1
+микс салатных листьев,[],no,3
+микс салатных листьев (руккола),[],no,1
+"микс салатных листьев (фризе, руккола)",[],no,1
+микс салатных листьев с морковью,[],no,1
+миндаль,"[""almonds""]",yes,24
+мини-пицца с сыром и луком,[],no,1
+молодой картофель запеченный,[],no,1
+морковь,[],no,14
+морковь вареная,[],no,5
+морковь запеченная,[],no,1
+морковь и красный лук,[],no,1
+морковь натертая,[],no,1
+морковь отварная,[],no,1
+морковь свежая,[],no,2
+морковь тертая,[],no,7
+моцарелла или мягкий сыр,[],no,1
+мягкий сыр (типа моцареллы или брынзы),[],no,1
+мясная котлета с соусом,[],no,1
+мясные тефтели,[],no,2
+"мясо (вероятно, свинина или говядина)",[],no,1
+"мясо (свинина/говядина), тушеное",[],no,1
+мясо в глазури (вероятно курица или свинина),[],no,1
+мясо в соусе,[],no,1
+мясо обжаренное,[],no,1
+нут,[],no,1
+нут (отварной),[],no,1
+нутовый горошек,[],no,1
+обжаренное мясо или птица,[],no,1
+обжаренные баклажаны,[],no,2
+обжаренные кусочки рыбы или тофу в панировке,[],no,1
+обжаренный картофель,[],no,2
+"овощи (помидор, огурец, морковь, перец)",[],no,1
+"овощи гриль (перец, томат, цукини)",[],no,1
+овощи гриль с зеленью,[],no,1
+"овощи и ягоды (томат, черника)",[],no,1
+овощной гарнир с бобовыми,[],no,1
+овощной гарнир с зеленью,[],no,1
+овощные кусочки,[],no,1
+огурец,[],no,9
+оливки,[],no,10
+оливковое масло,"[""olive oil""]",yes,5
+оливковое масло (заправка),[],no,1
+отварная цветная капуста,[],no,1
+отварной белый рис,[],no,2
+отварной рис,[],no,3
+панировка или соус,[],no,1
+папайя или тыква,[],no,1
+пармезан,[],no,3
+паста пенне с соусом песто и шпинатом,[],no,1
+пепперони,[],no,2
+перец болгарский зеленый,[],no,1
+перец болгарский красный,[],no,1
+персик/манго,[],no,1
+пицца,[],no,2
+пицца (кусок),[],no,4
+пицца (кусочек),[],no,2
+"пицца (тесто, сыр, соус)",[],no,2
+пицца Маргарита (кусочек),[],no,1
+пицца пепперони,[],no,1
+пицца пепперони (кусочек),[],no,1
+пицца с пепперони,[],no,1
+пицца с сыром и томатами,[],no,1
+пицца/лепешка с сыром,[],no,1
+помидор черри,"[""cherry tomatoes""]",yes,4
+помидоры черри,"[""cherry tomatoes""]",yes,21
+пюре картофельное,[],no,1
+растительное масло,[],no,36
+растительное масло (в приготовлении),[],no,1
+растительное масло (в тесте/сыре),[],no,1
+растительное масло (для жарки),[],no,3
+растительное масло (для запекания),[],no,1
+растительное масло (для обжарки или заправки),[],no,1
+растительное масло (для обжарки),[],no,2
+растительное масло (заправка салата),[],no,1
+растительное масло (заправка),[],no,11
+растительное масло / заправка,[],no,1
+растительное масло для жарки,[],no,13
+растительное масло для жарки/запекания,[],no,1
+растительное масло для жарки/заправки,[],no,1
+растительное масло для запекания,[],no,1
+растительное масло для заправки и жарки,[],no,1
+растительное масло для обжарки,[],no,1
+растительное масло/заправка,[],no,1
+растительное масло/соус,[],no,1
+растительное масло/соус в салате,[],no,1
+редис,[],no,3
+ржаные тосты/хлебцы,[],no,1
+рис,[],no,3
+рис бурый,[],no,1
+рис бурый или дикий,[],no,1
+рис коричневый отварной,[],no,1
+рис отварной,[],no,5
+рис с добавками,[],no,1
+рис с куркумой,[],no,2
+рис с обжаркой,[],no,1
+ростки сои,[],no,1
+руккола,"[""arugula""]",yes,4
+руккола и микс салатных листьев,[],no,1
+руккола и шпинат,[],no,1
+руккола/зелень,[],no,1
+рукола,[],no,1
+рукола и листья кейла,[],no,1
+рыба,[],no,1
+рыба в панировке,[],no,1
+рыба запеченная с начинкой,[],no,1
+рыба запеченная с соусом,[],no,1
+рыба с зерновыми,[],no,1
+салат Ромэн (листья),[],no,1
+"салат Цезарь (листья салата, сыр, сухарики, соус)",[],no,1
+салат Цезарь с соусом,[],no,1
+салат из капусты и брокколи,[],no,2
+салат из капусты/листьев с заправкой,[],no,1
+салат из листьев салата,[],no,1
+салат из микса зелени и капусты,[],no,1
+салат из шпината и овощей,[],no,1
+салат микс (листья),[],no,1
+салат ромэн/айсберг,[],no,1
+салат с заправкой,[],no,2
+салат с курицей и майонезом,[],no,1
+салатный микс (листья салата),[],no,1
+свежий шпинат,[],no,1
+свекла или темные овощи,[],no,1
+свинина запеченная,[],no,1
+сельдерей,[],no,2
+сельдерей/огурцы,[],no,1
+скрэмбл из тофу или яиц с овощами,[],no,1
+сладкий картофель,[],no,1
+сливочное масло,[],no,5
+сливочное масло (для жарки яиц и моркови),[],no,1
+сливочное масло (для жарки),[],no,1
+сливочный сыр,[],no,2
+"смесь риса с овощами (черный рис, томаты)",[],no,1
+смесь салатных листьев,[],no,1
+"смесь салатных листьев (руккола, шпинат)",[],no,1
+"смешанная зелень (рукола, шпинат)",[],no,1
+смешанная зелень (салат),[],no,1
+"смешанные овощи (морковь, брокколи, кабачок)",[],no,1
+"смешанный салат (капуста, морковь, зелень)",[],no,1
+сосиски,[],no,3
+сосиски жареные,[],no,1
+сосиски обжаренные,[],no,2
+сосиски/колбаски,[],no,1
+соус,[],no,1
+соус (майонезный или сливочный),[],no,1
+соус Цезарь,[],no,3
+соус на основе майонеза или сливок,[],no,1
+соус цезарь,[],no,1
+соус/заправка для салата (майонезный тип),[],no,1
+спагетти,[],no,2
+спагетти отварные,[],no,1
+спаржа,[],no,7
+стебель сельдерея,[],no,1
+стручковая фасоль,"[""green beans""]",yes,5
+сухарики,[],no,4
+сухофрукты (финики),[],no,1
+сушеные или вяленые овощи/фрукты (похожи на баклажан/инжир),[],no,1
+сыр (тертый или кусочками в салате),[],no,1
+сыр Пармезан,[],no,1
+сыр моцарелла,[],no,10
+сыр пармезан,[],no,1
+сыр фета,[],no,1
+творог,"[""cottage cheese""]",yes,3
+тесто для пиццы,[],no,10
+томат черри,[],no,2
+томатный соус,[],no,11
+томатный соус с маслом,[],no,1
+томаты черри,[],no,7
+тофу,[],no,3
+тофу обжаренный с овощами,[],no,1
+тофу с овощами,[],no,1
+тофу/сыр,[],no,1
+тунец консервированный в собственном соку,[],no,1
+тушеная капуста бок-чой,[],no,1
+тыква,[],no,1
+фасоль,[],no,2
+"филе рыбы (например, сельдь или скумбрия)",[],no,1
+цветная капуста,[],no,3
+цветная капуста вареная,[],no,1
+цукини,[],no,2
+цукини и брокколи,[],no,1
+цукини и желтая тыква,[],no,1
+цукини и перец,[],no,1
+цукини/кабачок,[],no,3
+черника,"[""blueberries""]",yes,3
+черника и ежевика,[],no,2
+черника/голубика,[],no,1
+шампиньоны,[],no,3
+шоколадный драже / миндаль в шоколаде,[],no,1
+шпинат,[],no,19
+шпинат и морковь,[],no,2
+шпинат и руккола,[],no,1
+шпинат или листовая зелень,[],no,1
+шпинат или микс салата,[],no,1
+шпинат с зеленью,[],no,1
+шпинат с морковью,[],no,1
+шпинат свежий,[],no,1
+шпинат/микс салата,[],no,1
+яблоко,"[""apple""]",yes,17
+яблоко зеленое,[],no,1
+"ягоды (ежевика, малина)",[],no,1
+"ягоды (малина, ежевика)",[],no,2
+яичница-болтунья,[],no,13
+яйца вскрамбл,[],no,1
+яйцо вареное,[],no,1
