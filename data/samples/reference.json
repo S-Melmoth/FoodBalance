@@ -1,0 +1,193 @@
+{
+  "food_source": {
+    "name": "Nutrition5k — Quin Thames et al., Google Research, 2021",
+    "dataset_url": "https://github.com/google-research-datasets/Nutrition5k",
+    "license_url": "https://creativecommons.org/licenses/by/4.0/",
+    "metadata_url": "https://storage.googleapis.com/nutrition5k_dataset/nutrition5k_dataset/metadata/dish_metadata_cafe1.csv",
+    "split_url": "https://storage.googleapis.com/nutrition5k_dataset/nutrition5k_dataset/dish_ids/splits/rgb_test_ids.txt",
+    "notes": "Масса измерена. КБЖУ рассчитаны по справочным значениям для всей порции."
+  },
+  "label_source": {
+    "name": "Open Food Facts contributors",
+    "license_information_url": "https://openfoodfacts.github.io/documentation/docs/Product-Opener/api/tutorials/license-be-on-the-legal-side/",
+    "notes": "Значения сверены с фотографиями. Поле mass_g относится к базе на этикетке, масса съеденного неизвестна."
+  },
+  "food": [
+    {
+      "file": "food/01_apple.png",
+      "dish_id": "dish_1558545738",
+      "product": "Яблоко",
+      "mass_g": 142.0,
+      "calories_kcal": 73.839996,
+      "protein_g": 0.426,
+      "fat_g": 0.284,
+      "carbs_g": 19.879999,
+      "image_url": "https://storage.googleapis.com/nutrition5k_dataset/nutrition5k_dataset/imagery/realsense_overhead/dish_1558545738/rgb.png"
+    },
+    {
+      "file": "food/02_oatmeal.png",
+      "dish_id": "dish_1558544663",
+      "product": "Овсяная каша",
+      "mass_g": 208.0,
+      "calories_kcal": 141.440002,
+      "protein_g": 4.992,
+      "fat_g": 2.912,
+      "carbs_g": 24.959999,
+      "image_url": "https://storage.googleapis.com/nutrition5k_dataset/nutrition5k_dataset/imagery/realsense_overhead/dish_1558544663/rgb.png"
+    },
+    {
+      "file": "food/03_pepperoni_pizza.png",
+      "dish_id": "dish_1560203400",
+      "product": "Пицца пепперони",
+      "mass_g": 104.0,
+      "calories_kcal": 293.279999,
+      "protein_g": 12.48,
+      "fat_g": 12.48,
+      "carbs_g": 33.279999,
+      "image_url": "https://storage.googleapis.com/nutrition5k_dataset/nutrition5k_dataset/imagery/realsense_overhead/dish_1560203400/rgb.png"
+    },
+    {
+      "file": "food/04_grilled_chicken.png",
+      "dish_id": "dish_1563389548",
+      "product": "Курица на гриле",
+      "mass_g": 194.0,
+      "calories_kcal": 438.828003,
+      "protein_g": 43.843998,
+      "fat_g": 28.906,
+      "carbs_g": 0.194,
+      "image_url": "https://storage.googleapis.com/nutrition5k_dataset/nutrition5k_dataset/imagery/realsense_overhead/dish_1563389548/rgb.png"
+    },
+    {
+      "file": "food/05_caesar_salad.png",
+      "dish_id": "dish_1560975491",
+      "product": "Салат «Цезарь»",
+      "mass_g": 86.0,
+      "calories_kcal": 37.84,
+      "protein_g": 2.752,
+      "fat_g": 1.806,
+      "carbs_g": 3.698,
+      "image_url": "https://storage.googleapis.com/nutrition5k_dataset/nutrition5k_dataset/imagery/realsense_overhead/dish_1560975491/rgb.png"
+    }
+  ],
+  "labels": [
+    {
+      "file": "labels/01_hello_panda.jpg",
+      "barcode": "0008077102146",
+      "product": "Hello Panda",
+      "language": "en",
+      "as_printed": [
+        {
+          "basis": "per_serving",
+          "mass_g": 15,
+          "calories_kcal": 80,
+          "protein_g": 1,
+          "fat_g": 4,
+          "carbs_g": 10
+        }
+      ],
+      "notes": "Порция — 4 печенья. 40 ккал из жиров уже входят в 80 ккал.",
+      "image_url": "https://images.openfoodfacts.org/images/products/000/807/710/2146/nutrition_en.7.full.jpg",
+      "product_url": "https://world.openfoodfacts.org/product/0008077102146"
+    },
+    {
+      "file": "labels/02_cheerios.jpg",
+      "barcode": "0016000275263",
+      "product": "Cheerios",
+      "language": "en",
+      "as_printed": [
+        {
+          "basis": "per_serving",
+          "mass_g": 39,
+          "calories_kcal": 140,
+          "protein_g": 5,
+          "fat_g": 2.5,
+          "carbs_g": 29
+        }
+      ],
+      "notes": "Значения для сухих хлопьев. В соседней колонке 210 ккал с обезжиренным молоком.",
+      "image_url": "https://images.openfoodfacts.org/images/products/001/600/027/5263/nutrition_en.79.full.jpg",
+      "product_url": "https://world.openfoodfacts.org/product/0016000275263"
+    },
+    {
+      "file": "labels/03_nutella.jpg",
+      "barcode": "3017620422003",
+      "product": "Nutella",
+      "language": "fr",
+      "as_printed": [
+        {
+          "basis": "per_100g",
+          "mass_g": 100,
+          "calories_kcal": 539,
+          "protein_g": 6.3,
+          "fat_g": 30.9,
+          "carbs_g": 57.5
+        },
+        {
+          "basis": "per_serving",
+          "mass_g": 15,
+          "calories_kcal": 80,
+          "protein_g": 0.9,
+          "fat_g": 4.6,
+          "carbs_g": 8.6
+        }
+      ],
+      "notes": "На этикетке обе базы. Название Nutella известно по карточке продукта.",
+      "image_url": "https://images.openfoodfacts.org/images/products/301/762/042/2003/nutrition_fr.829.full.jpg",
+      "product_url": "https://world.openfoodfacts.org/product/3017620422003"
+    },
+    {
+      "file": "labels/04_prince.jpg",
+      "barcode": "7622210449283",
+      "product": "Prince",
+      "language": "fr",
+      "as_printed": [
+        {
+          "basis": "per_100g",
+          "mass_g": 100,
+          "calories_kcal": 467,
+          "protein_g": 6.3,
+          "fat_g": 17,
+          "carbs_g": 69
+        },
+        {
+          "basis": "per_serving",
+          "mass_g": 20,
+          "calories_kcal": 93,
+          "protein_g": 1.3,
+          "fat_g": 3.5,
+          "carbs_g": 14
+        }
+      ],
+      "notes": "Одна штука — 20 г. Использованы напечатанные значения.",
+      "image_url": "https://images.openfoodfacts.org/images/products/762/221/044/9283/nutrition_fr.746.full.jpg",
+      "product_url": "https://world.openfoodfacts.org/product/7622210449283"
+    },
+    {
+      "file": "labels/05_kiri.jpg",
+      "barcode": "3073780969000",
+      "product": "Kiri Goûter",
+      "language": "fr",
+      "as_printed": [
+        {
+          "basis": "per_100g",
+          "mass_g": 100,
+          "calories_kcal": 287,
+          "protein_g": 8,
+          "fat_g": 18,
+          "carbs_g": 22
+        },
+        {
+          "basis": "per_serving",
+          "mass_g": 35,
+          "calories_kcal": 100,
+          "protein_g": 2.8,
+          "fat_g": 6.3,
+          "carbs_g": 7.7
+        }
+      ],
+      "notes": "Использованы напечатанные значения. В карточке указана другая версия состава.",
+      "image_url": "https://images.openfoodfacts.org/images/products/307/378/096/9000/nutrition_fr.172.full.jpg",
+      "product_url": "https://world.openfoodfacts.org/product/3073780969000"
+    }
+  ]
+}

@@ -1,0 +1,443 @@
+{
+  "source": "mock",
+  "foods": [
+    {
+      "id": "oatmeal",
+      "name": "Овсяная каша на воде",
+      "portion_g": 200,
+      "per_100g": {"calories_kcal": 70, "protein_g": 2.5, "fat_g": 1.5, "carbs_g": 11.5}
+    },
+    {
+      "id": "buckwheat",
+      "name": "Гречка отварная",
+      "portion_g": 150,
+      "per_100g": {"calories_kcal": 110, "protein_g": 4, "fat_g": 1, "carbs_g": 21}
+    },
+    {
+      "id": "chicken_breast",
+      "name": "Куриная грудка запеченная",
+      "portion_g": 120,
+      "per_100g": {"calories_kcal": 165, "protein_g": 31, "fat_g": 4, "carbs_g": 0}
+    },
+    {
+      "id": "apple",
+      "name": "Яблоко",
+      "portion_g": 150,
+      "per_100g": {"calories_kcal": 52, "protein_g": 0.3, "fat_g": 0.2, "carbs_g": 13.8}
+    },
+    {
+      "id": "rice",
+      "name": "Рис отварной",
+      "portion_g": 180,
+      "per_100g": {"calories_kcal": 130, "protein_g": 2.7, "fat_g": 0.3, "carbs_g": 28}
+    },
+    {
+      "id": "oil",
+      "name": "Оливковое масло",
+      "portion_g": 10,
+      "per_100g": {"calories_kcal": 900, "protein_g": 0, "fat_g": 100, "carbs_g": 0}
+    },
+    {
+      "id": "yogurt",
+      "name": "Йогурт натуральный",
+      "portion_g": 180,
+      "per_100g": {"calories_kcal": 64, "protein_g": 4.5, "fat_g": 3, "carbs_g": 4.8}
+    },
+    {
+      "id": "lentils",
+      "name": "Чечевица отварная",
+      "portion_g": 170,
+      "per_100g": {"calories_kcal": 116, "protein_g": 9, "fat_g": 0.4, "carbs_g": 20}
+    },
+    {
+      "id": "walnuts",
+      "name": "Грецкие орехи",
+      "portion_g": 25,
+      "per_100g": {"calories_kcal": 654, "protein_g": 15.2, "fat_g": 65.2, "carbs_g": 13.7}
+    },
+    {
+      "id": "salmon",
+      "name": "Лосось запеченный",
+      "portion_g": 140,
+      "per_100g": {"calories_kcal": 208, "protein_g": 22, "fat_g": 13, "carbs_g": 0}
+    },
+    {
+      "id": "barley",
+      "name": "Перловка отварная",
+      "portion_g": 170,
+      "per_100g": {"calories_kcal": 123, "protein_g": 2.3, "fat_g": 0.4, "carbs_g": 28}
+    },
+    {
+      "id": "bulgur",
+      "name": "Булгур отварной",
+      "portion_g": 170,
+      "per_100g": {"calories_kcal": 83, "protein_g": 3.1, "fat_g": 0.2, "carbs_g": 18.6}
+    },
+    {
+      "id": "quinoa",
+      "name": "Киноа отварная",
+      "portion_g": 170,
+      "per_100g": {"calories_kcal": 120, "protein_g": 4.4, "fat_g": 1.9, "carbs_g": 21.3}
+    },
+    {
+      "id": "pasta",
+      "name": "Макароны отварные",
+      "portion_g": 170,
+      "per_100g": {"calories_kcal": 157, "protein_g": 5.8, "fat_g": 0.9, "carbs_g": 30.7}
+    },
+    {
+      "id": "potato",
+      "name": "Картофель запеченный",
+      "portion_g": 180,
+      "per_100g": {"calories_kcal": 93, "protein_g": 2.5, "fat_g": 0.1, "carbs_g": 21}
+    },
+    {
+      "id": "sweet_potato",
+      "name": "Батат запеченный",
+      "portion_g": 180,
+      "per_100g": {"calories_kcal": 90, "protein_g": 2, "fat_g": 0.2, "carbs_g": 20.7}
+    },
+    {
+      "id": "wholegrain_bread",
+      "name": "Цельнозерновой пшеничный хлеб",
+      "portion_g": 45,
+      "per_100g": {"calories_kcal": 245, "protein_g": 10, "fat_g": 3.5, "carbs_g": 43}
+    },
+    {
+      "id": "rye_bread",
+      "name": "Ржаной хлеб",
+      "portion_g": 45,
+      "per_100g": {"calories_kcal": 235, "protein_g": 7.5, "fat_g": 2, "carbs_g": 45}
+    },
+    {
+      "id": "tortilla",
+      "name": "Пшеничная лепешка",
+      "portion_g": 60,
+      "per_100g": {"calories_kcal": 300, "protein_g": 8, "fat_g": 7, "carbs_g": 50}
+    },
+    {
+      "id": "egg",
+      "name": "Яйцо вареное",
+      "portion_g": 55,
+      "per_100g": {"calories_kcal": 155, "protein_g": 12.6, "fat_g": 10.6, "carbs_g": 1.1}
+    },
+    {
+      "id": "turkey",
+      "name": "Филе индейки запеченное",
+      "portion_g": 140,
+      "per_100g": {"calories_kcal": 135, "protein_g": 29, "fat_g": 1.8, "carbs_g": 0}
+    },
+    {
+      "id": "beef",
+      "name": "Постная говядина запеченная",
+      "portion_g": 130,
+      "per_100g": {"calories_kcal": 190, "protein_g": 28, "fat_g": 8, "carbs_g": 0}
+    },
+    {
+      "id": "cod",
+      "name": "Треска запеченная",
+      "portion_g": 140,
+      "per_100g": {"calories_kcal": 90, "protein_g": 20, "fat_g": 0.7, "carbs_g": 0}
+    },
+    {
+      "id": "tuna",
+      "name": "Тунец в собственном соку",
+      "portion_g": 100,
+      "per_100g": {"calories_kcal": 116, "protein_g": 25.5, "fat_g": 0.8, "carbs_g": 0}
+    },
+    {
+      "id": "tofu",
+      "name": "Тофу плотный",
+      "portion_g": 120,
+      "per_100g": {"calories_kcal": 145, "protein_g": 15, "fat_g": 8, "carbs_g": 3}
+    },
+    {
+      "id": "chickpeas",
+      "name": "Нут отварной",
+      "portion_g": 150,
+      "per_100g": {"calories_kcal": 164, "protein_g": 8.9, "fat_g": 2.6, "carbs_g": 27.4}
+    },
+    {
+      "id": "kidney_beans",
+      "name": "Красная фасоль отварная",
+      "portion_g": 150,
+      "per_100g": {"calories_kcal": 127, "protein_g": 8.7, "fat_g": 0.5, "carbs_g": 22.8}
+    },
+    {
+      "id": "green_peas",
+      "name": "Горошек зеленый отварной",
+      "portion_g": 100,
+      "per_100g": {"calories_kcal": 84, "protein_g": 5.4, "fat_g": 0.2, "carbs_g": 15.6}
+    },
+    {
+      "id": "milk",
+      "name": "Молоко 2,5%",
+      "portion_g": 200,
+      "per_100g": {"calories_kcal": 53, "protein_g": 3, "fat_g": 2.5, "carbs_g": 4.7}
+    },
+    {
+      "id": "kefir",
+      "name": "Кефир 2,5%",
+      "portion_g": 200,
+      "per_100g": {"calories_kcal": 53, "protein_g": 3, "fat_g": 2.5, "carbs_g": 4}
+    },
+    {
+      "id": "cottage_cheese",
+      "name": "Творог 5%",
+      "portion_g": 150,
+      "per_100g": {"calories_kcal": 121, "protein_g": 17, "fat_g": 5, "carbs_g": 2}
+    },
+    {
+      "id": "feta",
+      "name": "Сыр фета",
+      "portion_g": 40,
+      "per_100g": {"calories_kcal": 265, "protein_g": 14, "fat_g": 21, "carbs_g": 4}
+    },
+    {
+      "id": "cucumber",
+      "name": "Огурец",
+      "portion_g": 100,
+      "per_100g": {"calories_kcal": 15, "protein_g": 0.7, "fat_g": 0.1, "carbs_g": 3.6}
+    },
+    {
+      "id": "tomato",
+      "name": "Помидор",
+      "portion_g": 100,
+      "per_100g": {"calories_kcal": 18, "protein_g": 0.9, "fat_g": 0.2, "carbs_g": 3.9}
+    },
+    {
+      "id": "carrot",
+      "name": "Морковь",
+      "portion_g": 100,
+      "per_100g": {"calories_kcal": 41, "protein_g": 0.9, "fat_g": 0.2, "carbs_g": 9.6}
+    },
+    {
+      "id": "bell_pepper",
+      "name": "Сладкий перец",
+      "portion_g": 100,
+      "per_100g": {"calories_kcal": 31, "protein_g": 1, "fat_g": 0.3, "carbs_g": 6}
+    },
+    {
+      "id": "broccoli",
+      "name": "Брокколи на пару",
+      "portion_g": 130,
+      "per_100g": {"calories_kcal": 35, "protein_g": 2.4, "fat_g": 0.4, "carbs_g": 7.2}
+    },
+    {
+      "id": "zucchini",
+      "name": "Кабачок запеченный",
+      "portion_g": 130,
+      "per_100g": {"calories_kcal": 22, "protein_g": 1.2, "fat_g": 0.3, "carbs_g": 4.4}
+    },
+    {
+      "id": "spinach",
+      "name": "Шпинат",
+      "portion_g": 60,
+      "per_100g": {"calories_kcal": 23, "protein_g": 2.9, "fat_g": 0.4, "carbs_g": 3.6}
+    },
+    {
+      "id": "beet",
+      "name": "Свекла отварная",
+      "portion_g": 120,
+      "per_100g": {"calories_kcal": 44, "protein_g": 1.7, "fat_g": 0.2, "carbs_g": 10}
+    },
+    {
+      "id": "pumpkin",
+      "name": "Тыква запеченная",
+      "portion_g": 160,
+      "per_100g": {"calories_kcal": 38, "protein_g": 1.1, "fat_g": 0.2, "carbs_g": 8.7}
+    },
+    {
+      "id": "mushrooms",
+      "name": "Шампиньоны припущенные",
+      "portion_g": 100,
+      "per_100g": {"calories_kcal": 28, "protein_g": 3.6, "fat_g": 0.4, "carbs_g": 4.5}
+    },
+    {
+      "id": "banana",
+      "name": "Банан",
+      "portion_g": 120,
+      "per_100g": {"calories_kcal": 89, "protein_g": 1.1, "fat_g": 0.3, "carbs_g": 22.8}
+    },
+    {
+      "id": "pear",
+      "name": "Груша",
+      "portion_g": 150,
+      "per_100g": {"calories_kcal": 57, "protein_g": 0.4, "fat_g": 0.1, "carbs_g": 15.2}
+    },
+    {
+      "id": "orange",
+      "name": "Апельсин",
+      "portion_g": 160,
+      "per_100g": {"calories_kcal": 47, "protein_g": 0.9, "fat_g": 0.1, "carbs_g": 11.8}
+    },
+    {
+      "id": "berries",
+      "name": "Черника",
+      "portion_g": 90,
+      "per_100g": {"calories_kcal": 57, "protein_g": 0.7, "fat_g": 0.3, "carbs_g": 14.5}
+    },
+    {
+      "id": "avocado",
+      "name": "Авокадо",
+      "portion_g": 75,
+      "per_100g": {"calories_kcal": 160, "protein_g": 2, "fat_g": 14.7, "carbs_g": 8.5}
+    },
+    {
+      "id": "almonds",
+      "name": "Миндаль",
+      "portion_g": 25,
+      "per_100g": {"calories_kcal": 579, "protein_g": 21.2, "fat_g": 49.9, "carbs_g": 21.6}
+    },
+    {
+      "id": "pumpkin_seeds",
+      "name": "Тыквенные семечки",
+      "portion_g": 20,
+      "per_100g": {"calories_kcal": 559, "protein_g": 30, "fat_g": 49, "carbs_g": 11}
+    },
+    {
+      "id": "peanut_butter",
+      "name": "Арахисовая паста",
+      "portion_g": 20,
+      "per_100g": {"calories_kcal": 590, "protein_g": 25, "fat_g": 50, "carbs_g": 20}
+    },
+    {
+      "id": "lemon_juice",
+      "name": "Лимонный сок",
+      "portion_g": 15,
+      "per_100g": {"calories_kcal": 22, "protein_g": 0.4, "fat_g": 0.2, "carbs_g": 6.9}
+    }
+  ],
+  "recipes": [
+    {
+      "id": "oatmeal_apple_walnut",
+      "name": "Овсянка с яблоком и орехами",
+      "ingredients_g": {"oatmeal": 200, "apple": 100, "walnuts": 25}
+    },
+    {
+      "id": "buckwheat_chicken_bowl",
+      "name": "Гречка с курицей и овощами",
+      "ingredients_g": {"buckwheat": 150, "chicken_breast": 120, "oil": 10, "cucumber": 50, "tomato": 50}
+    },
+    {
+      "id": "lentil_rice_bowl",
+      "name": "Рис с чечевицей и овощами",
+      "ingredients_g": {"rice": 150, "lentils": 140, "oil": 10, "cucumber": 45, "tomato": 45}
+    },
+    {
+      "id": "salmon_rice_bowl",
+      "name": "Лосось с рисом и овощами",
+      "ingredients_g": {"salmon": 140, "rice": 150, "oil": 10, "cucumber": 50, "tomato": 50}
+    },
+    {
+      "id": "vegetables",
+      "name": "Огурец и помидор",
+      "ingredients_g": {"cucumber": 75, "tomato": 75}
+    },
+    {
+      "id": "yogurt_berry_bowl",
+      "name": "Йогурт с черникой и миндалем",
+      "ingredients_g": {"yogurt": 220, "berries": 90, "almonds": 25}
+    },
+    {
+      "id": "cottage_cheese_pear",
+      "name": "Творог с грушей и семечками",
+      "ingredients_g": {"cottage_cheese": 180, "pear": 130, "pumpkin_seeds": 20}
+    },
+    {
+      "id": "banana_peanut_oats",
+      "name": "Овсянка с бананом и арахисовой пастой",
+      "ingredients_g": {"oatmeal": 220, "banana": 120, "peanut_butter": 20}
+    },
+    {
+      "id": "avocado_egg_toast",
+      "name": "Тосты с авокадо и яйцом",
+      "ingredients_g": {"wholegrain_bread": 90, "avocado": 75, "egg": 110, "spinach": 25}
+    },
+    {
+      "id": "rye_cottage_cheese_toast",
+      "name": "Ржаные тосты с творогом и огурцом",
+      "ingredients_g": {"rye_bread": 90, "cottage_cheese": 130, "cucumber": 80}
+    },
+    {
+      "id": "barley_milk_banana",
+      "name": "Перловка с молоком и бананом",
+      "ingredients_g": {"barley": 220, "milk": 120, "banana": 110}
+    },
+    {
+      "id": "kefir_apple_snack",
+      "name": "Кефир с яблоком и миндалем",
+      "ingredients_g": {"kefir": 230, "apple": 150, "almonds": 25}
+    },
+    {
+      "id": "turkey_bulgur_bowl",
+      "name": "Булгур с индейкой и сладким перцем",
+      "ingredients_g": {"bulgur": 170, "turkey": 140, "bell_pepper": 100, "oil": 12}
+    },
+    {
+      "id": "beef_potato_bowl",
+      "name": "Говядина с картофелем и морковью",
+      "ingredients_g": {"beef": 135, "potato": 200, "carrot": 90, "oil": 12}
+    },
+    {
+      "id": "cod_sweet_potato",
+      "name": "Треска с бататом и брокколи",
+      "ingredients_g": {"cod": 160, "sweet_potato": 220, "broccoli": 110, "oil": 15}
+    },
+    {
+      "id": "tofu_quinoa_bowl",
+      "name": "Киноа с тофу, шпинатом и перцем",
+      "ingredients_g": {"tofu": 140, "quinoa": 170, "spinach": 55, "bell_pepper": 90, "oil": 12}
+    },
+    {
+      "id": "chickpea_cucumber_salad",
+      "name": "Салат с нутом, огурцом и помидором",
+      "ingredients_g": {"chickpeas": 170, "cucumber": 100, "tomato": 100, "lemon_juice": 15, "oil": 12}
+    },
+    {
+      "id": "bean_rice_bowl",
+      "name": "Рис с красной фасолью и сладким перцем",
+      "ingredients_g": {"rice": 170, "kidney_beans": 150, "bell_pepper": 90, "oil": 12}
+    },
+    {
+      "id": "tuna_pasta",
+      "name": "Макароны с тунцом и помидорами",
+      "ingredients_g": {"pasta": 190, "tuna": 110, "tomato": 110, "oil": 12}
+    },
+    {
+      "id": "turkey_wrap",
+      "name": "Лепешка с индейкой и авокадо",
+      "ingredients_g": {"tortilla": 90, "turkey": 120, "avocado": 70, "tomato": 80}
+    },
+    {
+      "id": "chicken_barley_mushrooms",
+      "name": "Перловка с курицей и шампиньонами",
+      "ingredients_g": {"barley": 190, "chicken_breast": 130, "mushrooms": 120, "oil": 12}
+    },
+    {
+      "id": "pumpkin_lentils",
+      "name": "Чечевица с тыквой и шпинатом",
+      "ingredients_g": {"lentils": 190, "pumpkin": 180, "spinach": 60, "pumpkin_seeds": 20, "oil": 10}
+    },
+    {
+      "id": "salmon_quinoa",
+      "name": "Лосось с киноа и кабачком",
+      "ingredients_g": {"salmon": 140, "quinoa": 180, "zucchini": 120, "oil": 10}
+    },
+    {
+      "id": "beet_feta_salad",
+      "name": "Салат из свеклы с фетой",
+      "ingredients_g": {"beet": 180, "feta": 50, "spinach": 45, "pumpkin_seeds": 20, "oil": 10}
+    },
+    {
+      "id": "pasta_peas_feta",
+      "name": "Макароны с горошком и фетой",
+      "ingredients_g": {"pasta": 190, "green_peas": 110, "feta": 55, "oil": 10}
+    },
+    {
+      "id": "chickpea_tomato_wrap",
+      "name": "Лепешка с нутом и овощами",
+      "ingredients_g": {"tortilla": 90, "chickpeas": 150, "tomato": 90, "spinach": 40, "lemon_juice": 15}
+    }
+  ]
+}

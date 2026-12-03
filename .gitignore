@@ -1,0 +1,7 @@
+/foodbalance.sqlite3
+/foodbalance.sqlite3-*
+
+.env
+.DS_Store
+__pycache__/
+*.py[cod]
