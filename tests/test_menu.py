@@ -16,18 +16,18 @@ class NutritionTests(TestCase):
 
     def test_mifflin_and_daily_macronutrients(self):
         self.assertEqual(daily_targets(self.answers), {
-            "calories_kcal": 2270, "protein_g": 114, "fat_g": 76, "carbs_g": 284,
+            "calories_kcal": 1951, "protein_g": 98, "fat_g": 65, "carbs_g": 244,
         })
         male = replace(self.answers, sex="male")
-        self.assertEqual(daily_targets(male)["calories_kcal"], 2536)
+        self.assertEqual(daily_targets(male)["calories_kcal"], 2179)
 
     def test_goal_and_activity_adjust_the_target(self):
-        expected = {"lose": 2020, "maintain": 2270, "gain": 2520}
+        expected = {"lose": 1701, "maintain": 1951, "gain": 2201}
         for goal, calories in expected.items():
             with self.subTest(goal=goal):
                 self.assertEqual(daily_targets(replace(self.answers, goal=goal))["calories_kcal"], calories)
         active = replace(self.answers, activity="moderate")
-        self.assertGreater(daily_targets(active)["calories_kcal"], 2270)
+        self.assertGreater(daily_targets(active)["calories_kcal"], 1951)
 
     def test_invalid_questionnaire(self):
         for answers in (
@@ -133,7 +133,7 @@ class PlanningTests(TestCase):
     @patch("app.planning.request_json")
     def test_selects_from_filtered_catalog_and_recomputes_totals(self, request):
         request.return_value = {"days": [self.day] * 7}
-        plan = plan_week(self.answers)
+        plan = plan_week(replace(self.answers, activity="moderate"))
         request.assert_called_once()
         prompt = request.call_args.args[0]
         sent = json.loads(prompt.rsplit("\n\n", 1)[1])
@@ -147,7 +147,7 @@ class PlanningTests(TestCase):
         expected_kcal = round(280 + 192 + 104 + 469.1 / 422 * 650 + 623.6 / 450 * 600 + 174, 1)
         first = plan["days"][0]
         self.assertAlmostEqual(first["totals"]["calories_kcal"], expected_kcal)
-        self.assertAlmostEqual(first["difference_from_target"]["calories_kcal"], expected_kcal - 2270)
+        self.assertAlmostEqual(first["difference_from_target"]["calories_kcal"], expected_kcal - 2199)
         self.assertTrue(first["within_calorie_tolerance"])
 
     @patch("app.planning.request_json")
@@ -289,3 +289,16 @@ class PlanningTests(TestCase):
         self.assertEqual(breakfast_item["id"], "apple")
         self.assertEqual(plan["days"][0]["meal_totals"]["breakfast"]["calories_kcal"], 52)
         self.assertEqual(plan["days"][0]["meal_totals"]["lunch"]["calories_kcal"], 200)
+
+    @patch("app.planning.request_json")
+    def test_id_only_meals_fit_grams_to_targets(self, request):
+        day = {
+            "breakfast": ["oatmeal", "yogurt", "apple"],
+            "lunch": ["turkey_bulgur_bowl", "beet_feta_salad"],
+            "dinner": ["salmon_quinoa", "broccoli"],
+        }
+        request.return_value = {"days": [day] * 7, "extra_foods": []}
+        plan = plan_week(self.answers)
+        first = plan["days"][0]
+        self.assertTrue(first["within_calorie_tolerance"])
+        self.assertTrue(all(item["mass_g"] > 0 for meal in first["meals"].values() for item in meal))

@@ -6,7 +6,7 @@ from typing import Literal
 
 
 NUTRIENTS = ("calories_kcal", "protein_g", "fat_g", "carbs_g")
-ACTIVITY_FACTORS = {"low": 1.4, "light": 1.6, "moderate": 1.8, "high": 2.0}
+ACTIVITY_FACTORS = {"low": 1.2, "light": 1.375, "moderate": 1.55, "high": 1.725}
 GOAL_OFFSETS = {"lose": -250, "maintain": 0, "gain": 250}
 MIN_DAILY_CALORIES = 1000
 Sex = Literal["female", "male"]

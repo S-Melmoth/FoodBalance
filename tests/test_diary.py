@@ -449,3 +449,36 @@ class GemmaTests(TestCase):
         with self.assertRaises(RuntimeError) as raised:
             gemma.request_json("Меню")
         self.assertEqual(str(raised.exception), "Сервис недоступен.")
+
+    @patch.dict("os.environ", {
+        "GEMINI_API_KEY": "google-key",
+        "NEURALDEEP_API_KEY": "nd-secret-key",
+    })
+    def test_simplifies_schema_for_google_but_keeps_full_for_neuraldeep(self):
+        schema = {
+            "type": "object",
+            "properties": {
+                "days": {
+                    "type": "array",
+                    "minItems": 7,
+                    "maxItems": 7,
+                    "items": {"type": "string"},
+                }
+            },
+        }
+        nd_response = BytesIO(json.dumps({
+            "choices": [{"message": {"content": '{"days": []}'}, "finish_reason": "stop"}],
+        }).encode("utf-8"))
+        self.urlopen.side_effect = [
+            HTTPError(gemma.API_URL, 429, "quota", {}, BytesIO()),
+            nd_response,
+        ]
+        gemma.request_json("Меню", response_schema=schema)
+        google_body = json.loads(self.urlopen.call_args_list[0].args[0].data)
+        nd_body = json.loads(self.urlopen.call_args_list[1].args[0].data)
+        google_days = google_body["generationConfig"]["responseJsonSchema"]["properties"]["days"]
+        nd_days = nd_body["response_format"]["json_schema"]["schema"]["properties"]["days"]
+        self.assertNotIn("minItems", google_days)
+        self.assertNotIn("maxItems", google_days)
+        self.assertEqual(nd_days["minItems"], 7)
+        self.assertEqual(nd_days["maxItems"], 7)

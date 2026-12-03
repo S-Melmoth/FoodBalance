@@ -388,7 +388,7 @@ def _demo() -> None:
         print("Пример записи в дневнике")
         _show_meal(receipt)
 
-    answers = Questionnaire(30, "female", 168, 68, "maintain", "light", excluded_food_ids=("walnuts",))
+    answers = Questionnaire(30, "female", 168, 68, "maintain", "moderate", excluded_food_ids=("walnuts",))
     first_day = {
         "breakfast": [["oatmeal", 400], ["yogurt", 300], ["apple", 200]],
         "lunch": [["turkey_bulgur_bowl", 650]],

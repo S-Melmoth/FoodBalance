@@ -54,16 +54,16 @@ class TerminalTests(TestCase):
     def test_targets_can_be_saved_and_read(self, _input):
         self.assertEqual(self.run_command("targets"), 0)
         record, = get_plans("local", db_path=self.db)
-        self.assertEqual(record["payload"]["daily_targets"]["calories_kcal"], 2270)
+        self.assertEqual(record["payload"]["daily_targets"]["calories_kcal"], 1951)
         self.assertEqual(self.run_command("plans"), 0)
-        self.assertIn("Энергия 2270 ккал", self.output.getvalue())
+        self.assertIn("Энергия 1951 ккал", self.output.getvalue())
 
     @patch("builtins.input", side_effect=["30", "168", "68", "1", "2", "2", "Люблю рыбу и гречку", "Без грецких орехов", "н"])
     @patch("main.plan_week_from_targets")
     def test_week_passes_exclusions_and_leaves_declined_plan_unsaved(self, plan_week, _input):
         plan_week.return_value = {"daily_targets": {}, "catalog_source": "mock", "days": []}
         self.assertEqual(self.run_command("week"), 0)
-        self.assertEqual(plan_week.call_args.args[0]["calories_kcal"], 2270)
+        self.assertEqual(plan_week.call_args.args[0]["calories_kcal"], 1951)
         self.assertEqual(plan_week.call_args.kwargs["food_preferences"], "Люблю рыбу и гречку")
         self.assertEqual(plan_week.call_args.kwargs["food_exclusions"], "Без грецких орехов")
         self.assertFalse(self.db.exists())

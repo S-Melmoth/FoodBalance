@@ -150,12 +150,124 @@ def _read_exclusions(
     return set(mapped_ids) | prefiltered
 
 
-def _parse_portion(portion: object) -> tuple[object, object]:
+def _parse_portion(portion: object) -> tuple[object, object | None]:
+    if isinstance(portion, str):
+        return portion, None
     if isinstance(portion, dict) and portion.keys() == {"food_id", "grams"}:
         return portion["food_id"], portion["grams"]
     if isinstance(portion, list) and len(portion) == 2:
         return portion[0], portion[1]
-    raise ValueError("Порция должна содержать ID и массу в граммах.")
+    raise ValueError("Порция должна содержать ID блюда или ID и массу в граммах.")
+
+
+def _max_portion_grams(item: dict) -> float:
+    base = float(item["portion_g"])
+    return max(3 * base, 1000.0) if item.get("nutrition_source") == "model" else 3 * base
+
+
+def _round_grams(grams: float, base: float) -> float:
+    step = 5.0 if base >= 25 else 1.0
+    rounded = round(grams / step) * step
+    return float(max(round(rounded, 1), 1.0))
+
+
+_MEAL_CALORIE_SHARES = {"breakfast": 0.28, "lunch": 0.40, "dinner": 0.32}
+
+
+def _fit_min_grams(item: dict, max_grams: float) -> float:
+    base = float(item["portion_g"])
+    raw = round(0.7 * base / 5) * 5 if base >= 20 else max(5.0, 0.7 * base)
+    return min(max(raw, 5.0), max_grams)
+
+
+def _fit_max_grams(item: dict) -> float:
+    return min(_max_portion_grams(item), 2.0 * float(item["portion_g"]))
+
+
+def _sum_day_nutrition(entries: list[dict]) -> tuple[dict[str, float], dict[str, float]]:
+    totals = dict.fromkeys(NUTRIENTS, 0.0)
+    meal_kcal = dict.fromkeys(MEALS, 0.0)
+    for entry in entries:
+        per = entry["item"]["per_100g"]
+        grams = entry["grams"]
+        for nutrient, value in per.items():
+            totals[nutrient] += value * grams / 100
+        meal_kcal[entry["meal"]] += per["calories_kcal"] * grams / 100
+    return totals, meal_kcal
+
+
+def _fit_day_grams(entries: list[dict], targets: dict[str, int]) -> None:
+    """Adjust missing portion weights in-place to match daily calorie, macro, and meal-balance targets."""
+    adjustable = [entry for entry in entries if entry["grams"] is None]
+    if not adjustable:
+        return
+
+    for entry in entries:
+        item = entry["item"]
+        base_g = float(item["portion_g"])
+        max_g = _fit_max_grams(item)
+        min_g = _fit_min_grams(item, max_g)
+        entry["base_g"] = base_g
+        entry["min_g"] = min_g
+        entry["max_g"] = max_g
+        entry["grams"] = min(max(base_g, min_g), max_g) if entry["grams"] is None else float(entry["grams"])
+
+    totals, meal_kcal = _sum_day_nutrition(entries)
+    base_kcal = totals["calories_kcal"]
+    if base_kcal > 0 and targets["calories_kcal"] > 0:
+        scale = targets["calories_kcal"] / base_kcal
+        for entry in adjustable:
+            scaled = _round_grams(entry["grams"] * scale, entry["base_g"])
+            entry["grams"] = min(max(scaled, entry["min_g"]), entry["max_g"])
+        totals, meal_kcal = _sum_day_nutrition(entries)
+
+    target_kcal = max(targets["calories_kcal"], 1)
+
+    def loss(cur: dict[str, float], cur_meals: dict[str, float]) -> float:
+        cal_err = ((cur["calories_kcal"] - targets["calories_kcal"]) / target_kcal) ** 2
+        macro_err = sum(
+            ((cur[n] - targets[n]) / max(targets[n], 1)) ** 2
+            for n in ("protein_g", "fat_g", "carbs_g")
+        )
+        meal_err = sum(
+            ((cur_meals[m] - targets["calories_kcal"] * share) / target_kcal) ** 2
+            for m, share in _MEAL_CALORIE_SHARES.items()
+        )
+        portion_err = sum(
+            ((entry["grams"] - entry["base_g"]) / max(entry["base_g"], 1)) ** 2
+            for entry in adjustable
+        ) / len(adjustable)
+        return cal_err + 0.15 * macro_err + 0.12 * meal_err + 0.04 * portion_err
+
+    best_loss = loss(totals, meal_kcal)
+    for step in (25.0, 10.0, 5.0):
+        for _ in range(15):
+            improved = False
+            for entry in adjustable:
+                per = entry["item"]["per_100g"]
+                meal = entry["meal"]
+                cur_g = entry["grams"]
+                best_cand = None
+                for delta in (step, -step):
+                    cand_g = min(max(cur_g + delta, entry["min_g"]), entry["max_g"])
+                    actual_delta = cand_g - cur_g
+                    if actual_delta == 0:
+                        continue
+                    cand_totals = {n: totals[n] + per[n] * actual_delta / 100 for n in NUTRIENTS}
+                    cand_meals = dict(meal_kcal)
+                    cand_meals[meal] += per["calories_kcal"] * actual_delta / 100
+                    prev_g = entry["grams"]
+                    entry["grams"] = cand_g
+                    cand_loss = loss(cand_totals, cand_meals)
+                    entry["grams"] = prev_g
+                    if cand_loss + 1e-12 < best_loss:
+                        best_loss = cand_loss
+                        best_cand = (cand_g, cand_totals, cand_meals)
+                if best_cand is not None:
+                    entry["grams"], totals, meal_kcal = best_cand
+                    improved = True
+            if not improved:
+                break
 
 
 def _calculate_day(
@@ -168,16 +280,12 @@ def _calculate_day(
 ) -> dict:
     if not isinstance(day, dict) or day.keys() != set(MEALS):
         raise ValueError("Каждый день должен содержать завтрак, обед и ужин.")
-    meals = {}
-    meal_totals = {}
-    totals = dict.fromkeys(NUTRIENTS, 0.0)
 
+    parsed_entries: list[dict] = []
     for meal in MEALS:
         portions = day[meal]
         if not isinstance(portions, list) or not 1 <= len(portions) <= 4:
             raise ValueError(f"Нужно от одной до четырех позиций за прием пищи ({meal}).")
-        meals[meal] = []
-        subtotal = dict.fromkeys(NUTRIENTS, 0.0)
         seen = set()
 
         for portion in portions:
@@ -193,20 +301,40 @@ def _calculate_day(
             seen.add(food_id)
 
             item = options[food_id]
-            max_grams = max(3 * item["portion_g"], 1000) if item.get("nutrition_source") == "model" else 3 * item["portion_g"]
-            if not _is_finite_number(grams) or not 0 < grams <= max_grams:
-                raise ValueError(f"Некорректная масса порции для '{food_id}'.")
+            if grams is not None:
+                max_grams = _max_portion_grams(item)
+                if not _is_finite_number(grams) or not 0 < grams <= max_grams:
+                    raise ValueError(f"Некорректная масса порции для '{food_id}'.")
 
-            meal_item = {"id": food_id, "name": item["name"], "mass_g": grams}
-            if item.get("nutrition_source") == "model":
-                meal_item.update(nutrition_source="model", per_100g=item["per_100g"])
-            meals[meal].append(meal_item)
-            for nutrient, value in item["per_100g"].items():
-                subtotal[nutrient] += value * grams / 100
+            parsed_entries.append({"meal": meal, "food_id": food_id, "item": item, "grams": grams})
 
-        meal_totals[meal] = {nutrient: round(value, 1) for nutrient, value in subtotal.items()}
-        for nutrient, value in subtotal.items():
-            totals[nutrient] += value
+    _fit_day_grams(parsed_entries, targets)
+
+    meals: dict[str, list[dict]] = {meal: [] for meal in MEALS}
+    meal_subtotals: dict[str, dict[str, float]] = {meal: dict.fromkeys(NUTRIENTS, 0.0) for meal in MEALS}
+    totals = dict.fromkeys(NUTRIENTS, 0.0)
+
+    for entry in parsed_entries:
+        meal = entry["meal"]
+        food_id = entry["food_id"]
+        item = entry["item"]
+        grams = round(float(entry["grams"]), 1)
+        if grams.is_integer():
+            grams = int(grams)
+
+        meal_item = {"id": food_id, "name": item["name"], "mass_g": grams}
+        if item.get("nutrition_source") == "model":
+            meal_item.update(nutrition_source="model", per_100g=item["per_100g"])
+        meals[meal].append(meal_item)
+        for nutrient, value in item["per_100g"].items():
+            delta = value * grams / 100
+            meal_subtotals[meal][nutrient] += delta
+            totals[nutrient] += delta
+
+    meal_totals = {
+        meal: {nutrient: round(value, 1) for nutrient, value in meal_subtotals[meal].items()}
+        for meal in MEALS
+    }
 
     difference = {nutrient: round(totals[nutrient] - targets[nutrient], 1) for nutrient in NUTRIENTS}
     calories = totals["calories_kcal"]
@@ -250,6 +378,23 @@ def plan_week(answers: Questionnaire, *, respond: Callable[[str], object] | None
     )
 
 
+def _compact_catalog_item(item: dict) -> dict:
+    """Shrink catalog item fields sent to the LLM while preserving nutrition and ingredients."""
+    per = item["per_100g"]
+    compact: dict[str, object] = {
+        "id": item["id"],
+        "name": item["name"],
+        "g": round(item["portion_g"]),
+        "kcal": round(per["calories_kcal"]),
+        "p": round(per["protein_g"], 1),
+        "f": round(per["fat_g"], 1),
+        "c": round(per["carbs_g"], 1),
+    }
+    if item.get("ingredients_g"):
+        compact["ing"] = list(item["ingredients_g"])
+    return compact
+
+
 def plan_week_from_targets(
     targets: dict[str, int],
     *,
@@ -276,19 +421,19 @@ def plan_week_from_targets(
         "daily_targets": targets,
         "preferred_ids": sorted(preferred & options.keys()),
         "food_preferences": food_preferences.strip(),
-        "catalog": list(options.values()),
+        "catalog": [_compact_catalog_item(item) for item in options.values()],
     }
     if excluded or prefiltered:
         model_input["excluded_catalog"] = {
             food_id: item["name"] for food_id, item in catalog.items.items() if food_id not in options
         }
-    prompt = MENU_PROMPT
     if exclusions:
         model_input["food_exclusions"] = exclusions
+    prompt = MENU_PROMPT
+    if exclusions:
         prompt += EXCLUSIONS_PROMPT
-
     schema = menu_schema(bool(exclusions))
-    query = f"{prompt}\n\n{json.dumps(model_input, ensure_ascii=False)}"
+    query = f"{prompt}\n\n{json.dumps(model_input, ensure_ascii=False, separators=(',', ':'))}"
     result = (
         request_json(query, max_tokens=8192, response_schema=schema, timeout=180)
         if respond is None

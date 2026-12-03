@@ -10,7 +10,7 @@ import sys
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
-MODEL = "gemma-4-26b-a4b-it"
+MODEL = "gemma-4-31b-it"
 API_URL = f"https://generativelanguage.googleapis.com/v1beta/models/{MODEL}:generateContent"
 ENV_FILE = Path(__file__).resolve().parent.parent / ".env"
 KEY_NAME = "GEMINI_API_KEY"
@@ -106,6 +106,8 @@ def _extract_json(text: str) -> object:
         lines = cleaned.splitlines()
         if len(lines) >= 2:
             cleaned = "\n".join(lines[1:-1]).strip()
+    elif cleaned.endswith("```"):
+        cleaned = cleaned[:-3].strip()
     try:
         return json.loads(cleaned)
     except ValueError:
@@ -116,6 +118,19 @@ def _extract_json(text: str) -> object:
             except ValueError:
                 pass
         raise RuntimeError("Не удалось разобрать JSON-ответ сервиса.") from None
+
+
+def _simplify_google_schema(node: object) -> object:
+    """Drop array length bounds so complex nested schemas fit Google AI Studio limits."""
+    if isinstance(node, list):
+        return [_simplify_google_schema(item) for item in node]
+    if isinstance(node, dict):
+        return {
+            key: _simplify_google_schema(value)
+            for key, value in node.items()
+            if key not in ("minItems", "maxItems")
+        }
+    return node
 
 
 def _request_google(
@@ -149,7 +164,10 @@ def _request_google(
     else:
         payload["systemInstruction"] = {"parts": [{"text": system_instruction}]}
     if response_schema is not None:
-        generation.update(responseMimeType="application/json", responseJsonSchema=response_schema)
+        generation.update(
+            responseMimeType="application/json",
+            responseJsonSchema=_simplify_google_schema(response_schema),
+        )
 
     url = API_URL.replace(f"/{MODEL}:", f"/{model}:")
     completion = _post_json(
