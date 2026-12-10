@@ -138,16 +138,29 @@ class TerminalTests(TestCase):
 
     @patch("builtins.input", side_effect=["2", "label.jpg", "", "с"])
     @patch("main.read_label")
-    def test_add_label_prints_reference_but_never_assumes_consumed_portion(self, read_label, _input):
+    def test_add_label_uses_serving_mass_when_grams_omitted_and_warns(self, read_label, _input):
         read_label.return_value = FoodLabel("Cheerios", None, NutritionBasis(39, {
             "calories_kcal": 140, "protein_g": 5, "fat_g": 2.5, "carbs_g": 29,
         }))
         self.assertEqual(self.run_command("add"), 0)
         read_label.assert_called_once_with(Path("label.jpg"))
         entry, = get_history("local", db_path=self.db)
+        self.assertEqual(entry["mass_g"], 39)
+        self.assertEqual(entry["calories_kcal"], 140)
+        self.assertIn("На порцию (39 г) · Энергия 140 ккал", self.output.getvalue())
+        self.assertIn("Проверьте рассчитанные значения КБЖУ перед сохранением.", self.output.getvalue())
+
+    @patch("builtins.input", side_effect=["2", "label.jpg", "", "с"])
+    @patch("main.read_label")
+    def test_add_label_per_100g_without_grams_leaves_portion_empty(self, read_label, _input):
+        read_label.return_value = FoodLabel("Овсянка", NutritionBasis(100, {
+            "calories_kcal": 350, "protein_g": 12, "fat_g": 6, "carbs_g": 62,
+        }), None)
+        self.assertEqual(self.run_command("add"), 0)
+        entry, = get_history("local", db_path=self.db)
         self.assertIsNone(entry["mass_g"])
         self.assertIsNone(entry["calories_kcal"])
-        self.assertIn("На порцию (39 г) · Энергия 140 ккал", self.output.getvalue())
+        self.assertIn("На 100 г · Энергия 350 ккал", self.output.getvalue())
 
     @patch("builtins.input", side_effect=["с"])
     @patch("main.read_label")
@@ -321,5 +334,10 @@ class ServiceFallbackCliTests(TestCase):
                         with patch("sys.stderr", stderr), redirect_stdout(StringIO()):
                             code = main(list(args))
                         self.assertEqual(code, 1)
-                        self.assertEqual(stderr.getvalue().strip(), "FoodBalance · Сервис недоступен.")
+                        self.assertEqual(
+                            stderr.getvalue().strip(),
+                            "FoodBalance · Не сработали оба провайдера. "
+                            "Google AI Studio: Не удалось получить ответ. Сервис недоступен. "
+                            "NeuralDeep: Не удалось получить ответ. Сервис недоступен.",
+                        )
                 self.assertEqual(urlopen_mock.call_count, 8)

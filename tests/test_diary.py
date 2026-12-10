@@ -448,7 +448,12 @@ class GemmaTests(TestCase):
         ]
         with self.assertRaises(RuntimeError) as raised:
             gemma.request_json("Меню")
-        self.assertEqual(str(raised.exception), "Сервис недоступен.")
+        message = str(raised.exception)
+        self.assertTrue(message.startswith("Не сработали оба провайдера."))
+        self.assertIn("Google AI Studio: Google AI Studio вернул HTTP 429.", message)
+        self.assertIn("NeuralDeep: Не удалось получить ответ. Сервис недоступен.", message)
+        self.assertNotIn("google-key", message)
+        self.assertNotIn("nd-secret-key", message)
 
     @patch.dict("os.environ", {
         "GEMINI_API_KEY": "google-key",
