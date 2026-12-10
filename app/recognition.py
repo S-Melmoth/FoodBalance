@@ -11,6 +11,8 @@ from .nutrition import NUTRIENTS
 from .prompts import (
     LABEL_PROMPT,
     LABEL_SCHEMA,
+    LABEL_ESTIMATE_PROMPT,
+    LABEL_ESTIMATE_SCHEMA,
     PHOTO_MASS_MESSAGE,
     PHOTO_MODEL,
     PHOTO_PROMPT,
@@ -123,6 +125,68 @@ class FoodLabel:
         bases = tuple(basis for basis in (self.per_100g, self.per_serving) if basis is not None)
         prediction = dict.fromkeys(NUMERIC_FIELDS) | {"product": self.product}
         return MealDraft(prediction, "Этикетка", bases).corrected({"mass_g": consumed_g})
+
+
+def draft_from_label(
+    label: FoodLabel, consumed_g: float | None = None,
+) -> tuple[MealDraft, dict[str, float] | None, dict[str, float | None]]:
+    """Preserve readable label values and estimate missing nutrients from the product name.
+
+    Returns the diary draft, an optional pure estimate per 100 g, and the per-100 g
+    basis used to recalculate the draft when the consumed mass changes.
+    """
+    effective_mass = consumed_g if consumed_g is not None else (label.per_serving.mass_g if label.per_serving else None)
+    basis = label.per_100g or (label.per_serving if label.per_serving and label.per_serving.mass_g else None)
+    basis_mass = basis.mass_g if basis and basis.mass_g else 100.0
+    known = basis.nutrients if basis else dict.fromkeys(NUTRIENTS)
+    missing = [field for field in NUTRIENTS if known.get(field) is None]
+    if not missing or not label.product:
+        calculation = None
+        if basis and basis.mass_g:
+            calculation = {"mass_g": 100.0, **{
+                field: (basis.nutrients[field] * 100 / basis.mass_g if basis.nutrients[field] is not None else None)
+                for field in NUTRIENTS
+            }}
+        return label.draft(effective_mass), None, calculation
+
+    estimate: dict[str, float] | None = None
+    try:
+        raw = request_json(
+            LABEL_ESTIMATE_PROMPT + "\n\nНазвание продукта: " + json.dumps(label.product, ensure_ascii=False),
+            operation="label_estimation",
+            max_tokens=256,
+            response_schema=LABEL_ESTIMATE_SCHEMA,
+        )
+        estimate = _validate_per_100g(raw)
+        if estimate is None or any(estimate[field] is None for field in NUTRIENTS):
+            raise ValueError("В оценке отсутствуют значения КБЖУ.")
+    except (RuntimeError, ValueError):
+        estimate = None
+
+    if estimate is None:
+        fallback = label.draft(effective_mass)
+        note = "Проверьте рассчитанные значения КБЖУ перед сохранением."
+        return replace(fallback, notes=(*fallback.notes, note)), None, None
+
+    combined = {
+        field: known[field] if known.get(field) is not None else estimate[field] * basis_mass / 100
+        for field in NUTRIENTS
+    }
+    calculation_per_100g = {"mass_g": 100.0, **{
+        field: combined[field] * 100 / basis_mass for field in NUTRIENTS
+    }}
+    prediction = {"product": label.product, "mass_g": effective_mass}
+    for field in NUTRIENTS:
+        value = combined[field]
+        prediction[field] = round(value * effective_mass / basis_mass, 3) if effective_mass is not None else None
+    note = "Проверьте рассчитанные значения КБЖУ перед сохранением."
+    draft = MealDraft(
+        prediction,
+        "Этикетка с приблизительной оценкой",
+        (NutritionBasis(basis_mass, combined),),
+        notes=(note,),
+    )
+    return draft, estimate, calculation_per_100g
 
 
 def validate_prediction(result: object, *, allow_unnamed: bool = False) -> Prediction:

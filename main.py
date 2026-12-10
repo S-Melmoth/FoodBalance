@@ -29,7 +29,7 @@ from app import (
 from app.history import DB_PATH, get_saved_targets, local_timezone, update_profile_preferences
 from app.nutrition import Activity, Goal, Sex
 from app.planning import WEEKDAYS, plan_week_from_targets
-from app.recognition import MealDraft, estimate_photo, validate_prediction
+from app.recognition import MealDraft, draft_from_label, estimate_photo, validate_prediction
 
 MEALS = {"breakfast": "Завтрак", "lunch": "Обед", "dinner": "Ужин"}
 WEEKDAY_NAMES = dict(zip(WEEKDAYS, (
@@ -284,7 +284,10 @@ def _run_add(args: argparse.Namespace) -> None:
             grams = args.grams
             if grams is None:
                 grams = _optional_grams("Сколько съедено, г (Enter — оставить пустым) > ")
-            draft = label.draft(grams)
+            draft, estimated_nutrients, _ = draft_from_label(label, grams)
+            if estimated_nutrients:
+                print("Приблизительная оценка по названию на 100 г · " + _nutrition(estimated_nutrients))
+            print("Проверьте рассчитанные значения КБЖУ перед сохранением.")
     _review_meal(draft, args)
 
 
