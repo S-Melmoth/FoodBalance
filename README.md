@@ -88,7 +88,7 @@ FoodBalance/
 └── experiments/             # ноутбуки и метрики сравнения моделей на Nutrition5k
 ```
 
-Схемы и описание проекта: [Foodbalance.docx](docs/Foodbalance.docx), [схема MVP](docs/foodbalance_mvp_workflows.png), [схема полной версии](docs/foodbalance_full_dialog_agent.png).
+Схемы и описание проекта: [Чекпоинт 1](docs/Foodbalance_checkpoint1.docx), [Чекпоинт 2](docs/Foodbalance_checkpoint2.docx), [схема MVP](docs/foodbalance_mvp_workflows.png), [схема полной версии](docs/foodbalance_full_dialog_agent.png).
 
 ## Распознавание и расчёт по способу ввода
 
