@@ -2,6 +2,7 @@
 /foodbalance.sqlite3-*
 
 .env
+logs/
 .DS_Store
 __pycache__/
 *.py[cod]

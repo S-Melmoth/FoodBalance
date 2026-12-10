@@ -2,17 +2,22 @@
 
 import base64
 import json
+import logging
+from logging.handlers import RotatingFileHandler
 import os
 from pathlib import Path
 import re
 import ssl
 import sys
+from time import monotonic
+from uuid import uuid4
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
 MODEL = "gemma-4-31b-it"
 API_URL = f"https://generativelanguage.googleapis.com/v1beta/models/{MODEL}:generateContent"
 ENV_FILE = Path(__file__).resolve().parent.parent / ".env"
+LOG_FILE = ENV_FILE.parent / "logs" / "vlm.log"
 KEY_NAME = "GEMINI_API_KEY"
 
 NEURALDEEP_KEY_NAME = "NEURALDEEP_API_KEY"
@@ -21,6 +26,62 @@ NEURALDEEP_MODEL_NAME = "NEURALDEEP_MODEL"
 NEURALDEEP_BASE_URL = "https://api.neuraldeep.ru/v1"
 NEURALDEEP_MODEL = "gemma-4-31b-noreason"
 DEFAULT_TIMEOUT = 120
+
+
+def _log_vlm(request_id: str, operation: str, provider: str, model: str, started: float, outcome: str) -> None:
+    """Record VLM call metadata only; never log prompts, images, responses, or keys."""
+    try:
+        LOG_FILE.parent.mkdir(parents=True, exist_ok=True)
+        logger = logging.getLogger("foodbalance.vlm")
+        if not logger.handlers:
+            handler = RotatingFileHandler(LOG_FILE, maxBytes=1_000_000, backupCount=3, encoding="utf-8")
+            handler.setFormatter(logging.Formatter("%(asctime)s %(message)s"))
+            logger.addHandler(handler)
+            logger.setLevel(logging.INFO)
+            logger.propagate = False
+        logger.info(
+            "request_id=%s operation=%s provider=%s model=%s duration_ms=%d %s",
+            request_id, operation, provider, model, round((monotonic() - started) * 1000), outcome,
+        )
+    except OSError:
+        # Logging must never prevent a request from completing.
+        pass
+
+
+def _logged_request(request_id: str, operation: str, provider: str, model_name: str, started: float, request, *args, **kwargs):
+    try:
+        result = request(*args, **kwargs)
+    except Exception as error:
+        # Record the HTTP status and a coarse category; never log prompts or provider bodies.
+        code = getattr(error, "code", None)
+        if not isinstance(code, int):
+            match = re.search(r"\bHTTP (\d{3})\b", str(error))
+            code = int(match.group(1)) if match else None
+        message = str(error).casefold()
+        cause = error.__cause__
+        if any(term in message for term in ("quota", "resource_exhausted", "billing")):
+            reason = "quota_or_billing"
+        elif any(term in message for term in ("api key", "api_key", "unauthorized", "permission denied", "forbidden")):
+            reason = "credentials_or_permissions"
+        elif any(term in message for term in ("model not found", "model_not_found", "unsupported model", "unknown model")):
+            reason = "model_unavailable"
+        elif isinstance(cause, TimeoutError) or "timed out" in message or "timeout" in message:
+            reason = "timeout"
+        elif isinstance(cause, OSError) or "service unavailable" in message:
+            reason = "network_or_service_unavailable"
+        elif code == 429:
+            reason = "rate_limited"
+        elif code == 400:
+            reason = "bad_request_or_model_configuration"
+        elif code is not None:
+            reason = "provider_http_error"
+        else:
+            reason = type(error).__name__
+        outcome = f"status={code} reason={reason}" if isinstance(code, int) else f"reason={reason}"
+        _log_vlm(request_id, operation, provider, model_name, started, outcome)
+        raise
+    _log_vlm(request_id, operation, provider, model_name, started, "result=ok")
+    return result
 
 MACOS_CA_FILE = Path("/etc/ssl/cert.pem")
 
@@ -264,6 +325,7 @@ def _request_neuraldeep(
 def request_json(
     prompt: str | None,
     *,
+    operation: str = "unspecified",
     max_tokens: int | None = None,
     image: tuple[str, bytes] | None = None,
     model: str = MODEL,
@@ -272,6 +334,7 @@ def request_json(
     thinking_level: str = "minimal",
     timeout: int = DEFAULT_TIMEOUT,
 ) -> object:
+    request_id = uuid4().hex[:12]
     google_key = _env_value(KEY_NAME)
     neuraldeep_key = _env_value(NEURALDEEP_KEY_NAME)
 
@@ -279,7 +342,7 @@ def request_json(
         raise RuntimeError(f"Укажи {KEY_NAME} или {NEURALDEEP_KEY_NAME} в файле {ENV_FILE}.")
 
     if not google_key:
-        return _request_neuraldeep(
+        return _logged_request(request_id, operation, "NeuralDeep", _env_value(NEURALDEEP_MODEL_NAME) or NEURALDEEP_MODEL, monotonic(), _request_neuraldeep,
             neuraldeep_key or "",
             prompt,
             max_tokens=max_tokens,
@@ -289,8 +352,9 @@ def request_json(
             timeout=timeout,
         )
 
+    google_started = monotonic()
     try:
-        return _request_google(
+        return _logged_request(request_id, operation, "Google AI Studio", model, google_started, _request_google,
             google_key,
             prompt,
             max_tokens=max_tokens,
@@ -301,11 +365,12 @@ def request_json(
             thinking_level=thinking_level,
             timeout=timeout,
         )
-    except RuntimeError:
+    except RuntimeError as google_error:
         if not neuraldeep_key:
             raise
+        fallback_model = _env_value(NEURALDEEP_MODEL_NAME) or NEURALDEEP_MODEL
         try:
-            return _request_neuraldeep(
+            return _logged_request(request_id, operation, "NeuralDeep", fallback_model, monotonic(), _request_neuraldeep,
                 neuraldeep_key,
                 prompt,
                 max_tokens=max_tokens,
@@ -314,5 +379,10 @@ def request_json(
                 response_schema=response_schema,
                 timeout=timeout,
             )
-        except RuntimeError:
-            raise RuntimeError("Сервис недоступен.") from None
+        except RuntimeError as fallback_error:
+            secrets = tuple(key for key in (google_key, neuraldeep_key) if key)
+            google_detail = _mask_secrets(str(google_error), secrets)[:300]
+            fallback_detail = _mask_secrets(str(fallback_error), secrets)[:300]
+            raise RuntimeError(
+                f"Не сработали оба провайдера. Google AI Studio: {google_detail} NeuralDeep: {fallback_detail}"
+            ) from None

@@ -435,7 +435,7 @@ def plan_week_from_targets(
     schema = menu_schema(bool(exclusions))
     query = f"{prompt}\n\n{json.dumps(model_input, ensure_ascii=False, separators=(',', ':'))}"
     result = (
-        request_json(query, max_tokens=8192, response_schema=schema, timeout=180)
+        request_json(query, operation="weekly_menu", max_tokens=8192, response_schema=schema, timeout=180)
         if respond is None
         else respond(query)
     )

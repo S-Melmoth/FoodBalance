@@ -170,6 +170,7 @@ def estimate_photo(image_path: str | Path, *, mass_g: float | None = None) -> Me
 
     result = request_json(
         message,
+        operation="photo_recognition",
         image=image,
         model=PHOTO_MODEL,
         system_instruction=PHOTO_PROMPT,
@@ -268,7 +269,7 @@ def _label_column(column: object, *, serving: bool) -> NutritionBasis | None:
 
 def read_label(image_path: str | Path) -> FoodLabel:
     """Read labeled nutrition columns, preserving their original serving basis."""
-    result = request_json(LABEL_PROMPT, image=_load_image(image_path), max_tokens=768, response_schema=LABEL_SCHEMA)
+    result = request_json(LABEL_PROMPT, operation="label_reading", image=_load_image(image_path), max_tokens=768, response_schema=LABEL_SCHEMA)
     try:
         if not isinstance(result, dict) or result.keys() != {"product", "per_100g", "per_serving"}:
             raise ValueError("Некорректный формат этикетки.")
@@ -296,6 +297,7 @@ def describe_meal(description: str) -> MealDraft:
     query = {"description": description, "catalog": {key: item["name"] for key, item in catalog.items.items()}}
     result = request_json(
         TEXT_PROMPT + json.dumps(query, ensure_ascii=False),
+        operation="text_recognition",
         max_tokens=512,
         response_schema=TEXT_SCHEMA,
     )
