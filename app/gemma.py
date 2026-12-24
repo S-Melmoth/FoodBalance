@@ -24,6 +24,7 @@ NEURALDEEP_KEY_NAME = "NEURALDEEP_API_KEY"
 NEURALDEEP_BASE_URL_NAME = "NEURALDEEP_BASE_URL"
 NEURALDEEP_MODEL_NAME = "NEURALDEEP_MODEL"
 NEURALDEEP_BASE_URL = "https://api.neuraldeep.ru/v1"
+# NeuralDeep hosts a dedicated no-reasoning model ID instead of Google's thinkingLevel parameter.
 NEURALDEEP_MODEL = "gemma-4-31b-noreason"
 DEFAULT_TIMEOUT = 60
 
@@ -48,15 +49,23 @@ def _log_vlm(request_id: str, operation: str, provider: str, model: str, started
         pass
 
 
+class ProviderError(RuntimeError):
+    """Error raised when an LLM provider HTTP request or response fails."""
+
+    def __init__(self, message: str, *, status_code: int | None = None, retryable: bool = False):
+        super().__init__(message)
+        self.status_code = status_code
+        self.retryable = retryable
+
+
 def _logged_request(request_id: str, operation: str, provider: str, model_name: str, started: float, request, *args, **kwargs):
     try:
         result = request(*args, **kwargs)
     except Exception as error:
         # Record the HTTP status and a coarse category; never log prompts or provider bodies.
-        code = getattr(error, "code", None)
+        code = error.status_code if isinstance(error, ProviderError) else getattr(error, "code", None)
         if not isinstance(code, int):
-            match = re.search(r"\bHTTP (\d{3})\b", str(error))
-            code = int(match.group(1)) if match else None
+            code = None
         message = str(error).casefold()
         cause = error.__cause__
         if code in (401, 403):
@@ -156,11 +165,16 @@ def _post_json(
         with urlopen(request, timeout=timeout, context=_tls_context()) as response:
             return json.load(response)
     except HTTPError as error:
-        raise RuntimeError(_format_http_error(provider, error, secrets)) from None
+        retryable = error.code == 429 or error.code >= 500
+        raise ProviderError(
+            _format_http_error(provider, error, secrets),
+            status_code=error.code,
+            retryable=retryable,
+        ) from None
     except OSError as error:
-        raise RuntimeError("Не удалось получить ответ. Сервис недоступен.") from error
+        raise ProviderError("Не удалось получить ответ. Сервис недоступен.", retryable=True) from error
     except ValueError:
-        raise RuntimeError("Сервис вернул некорректный ответ API.") from None
+        raise ProviderError("Сервис вернул некорректный ответ API.") from None
 
 
 def _extract_json(text: str) -> object:
@@ -250,7 +264,7 @@ def _request_google(
     thinking_level: str,
     timeout: int = DEFAULT_TIMEOUT,
 ) -> object:
-    parts = []
+    parts: list[dict] = []
     if image is not None:
         mime_type, data = image
         parts.append(
@@ -299,7 +313,7 @@ def _request_neuraldeep(
 ) -> object:
     model = _env_value(NEURALDEEP_MODEL_NAME) or NEURALDEEP_MODEL
 
-    messages = []
+    messages: list[dict] = []
     if system_instruction is not None:
         messages.append({"role": "system", "content": system_instruction})
 
@@ -428,17 +442,18 @@ def _request_neuraldeep_tools(
     system_instruction: str,
     max_tokens: int,
     timeout: int,
+    allow_tools: bool = True,
 ) -> dict:
     model = _env_value(NEURALDEEP_MODEL_NAME) or NEURALDEEP_MODEL
     payload: dict[str, object] = {
         "model": model,
         "messages": _neuraldeep_messages(messages, system_instruction),
         "tools": tools,
-        "tool_choice": "auto",
+        "tool_choice": "auto" if allow_tools else "none",
         "temperature": 0,
         "max_tokens": max_tokens,
     }
-    message = _neuraldeep_message(api_key, payload, timeout, allow_tools=True)
+    message = _neuraldeep_message(api_key, payload, timeout, allow_tools=allow_tools)
     try:
         content = message.get("content") or ""
         if not isinstance(content, str):
@@ -494,6 +509,7 @@ def _request_google_tools(
     max_tokens: int,
     thinking_level: str,
     timeout: int,
+    allow_tools: bool = True,
 ) -> dict:
     declarations = [
         {
@@ -513,6 +529,8 @@ def _request_google_tools(
             "thinkingConfig": {"thinkingLevel": thinking_level},
         },
     }
+    if not allow_tools:
+        payload["toolConfig"] = {"functionCallingConfig": {"mode": "NONE"}}
     parts = _google_parts(api_key, model, payload, timeout)
     try:
         text_parts = []
@@ -548,13 +566,21 @@ def request_agent_step(
     model: str = MODEL,
     thinking_level: str = "minimal",
     timeout: int = DEFAULT_TIMEOUT,
+    allow_tools: bool = True,
 ) -> dict:
     """Call the LLM with native tool definitions (NeuralDeep primary, Google fallback)."""
     return _with_fallback(
         _request_neuraldeep_tools, _request_google_tools, messages, tools,
         operation=operation, model=model, thinking_level=thinking_level,
         system_instruction=system_instruction, max_tokens=max_tokens, timeout=timeout,
+        allow_tools=allow_tools,
     )
+
+
+def _should_fallback(error: RuntimeError) -> bool:
+    if isinstance(error, ProviderError):
+        return error.retryable
+    return isinstance(error.__cause__, OSError)
 
 
 def _with_fallback(neuraldeep, google, *args, operation: str, model: str, thinking_level: str, **kwargs):
@@ -580,7 +606,7 @@ def _with_fallback(neuraldeep, google, *args, operation: str, model: str, thinki
             primary_key, *args, **kwargs,
         )
     except RuntimeError as primary_error:
-        if not google_key:
+        if not google_key or not _should_fallback(primary_error):
             raise
         try:
             return try_google()

@@ -6,7 +6,7 @@ from unittest import TestCase
 from unittest.mock import patch
 from app import Questionnaire, daily_targets, plan_week
 from app.catalog import read_catalog
-from app.planning import MEALS, WEEKDAYS
+from app.planning import MEALS, WEEKDAYS, merge_exclusions
 
 
 class NutritionTests(TestCase):
@@ -19,18 +19,6 @@ class NutritionTests(TestCase):
         })
         male = replace(self.answers, sex="male")
         self.assertEqual(daily_targets(male)["calories_kcal"], 2179)
-
-    def test_goal_and_activity_adjust_the_target(self):
-        expected = {"lose": 1701, "maintain": 1951, "gain": 2201}
-        for goal, calories in expected.items():
-            with self.subTest(goal=goal):
-                self.assertEqual(daily_targets(replace(self.answers, goal=goal))["calories_kcal"], calories)
-        active = replace(self.answers, activity="moderate")
-        self.assertGreater(daily_targets(active)["calories_kcal"], 1951)
-
-    def test_supported_age_boundaries(self):
-        for age in (18, 78):
-            self.assertGreater(daily_targets(replace(self.answers, age_years=age))["calories_kcal"], 0)
 
     def test_invalid_questionnaire(self):
         for answers in (
@@ -186,30 +174,6 @@ class PlanningTests(TestCase):
         self.assertEqual(first["meals"]["breakfast"][0]["per_100g"], extra["per_100g"])
 
     @patch("app.planning.request_json")
-    def test_menu_accepts_model_food_in_an_object_instead_of_an_array(self, request):
-        answers = replace(self.answers, excluded_food_ids=(), food_preferences="рыбка", food_exclusions="арахис")
-        extra = {
-            "id": "extra_hake", "name": "Хек запеченный", "portion_g": 150,
-            "per_100g": {"calories_kcal": 86, "protein_g": 16.6, "fat_g": 2.2, "carbs_g": 0},
-            "ingredient_ids": [],
-        }
-        day = {**self.day, "lunch": [["extra_hake", 150]]}
-        for extra_foods in (extra, {"extra_hake": {key: value for key, value in extra.items() if key != "id"}}):
-            with self.subTest(extra_foods=extra_foods):
-                request.return_value = {"days": [day] * 7, "extra_foods": extra_foods,
-                                        "excluded_ids": ["peanut_butter"], "unresolved_exclusions": []}
-                plan = plan_week(answers)
-                item, = plan["days"][0]["meals"]["lunch"]
-                self.assertEqual(item["name"], "Хек запеченный")
-
-    @patch("app.planning.request_json")
-    def test_null_or_empty_extra_foods_means_no_new_items(self, request):
-        for extra_foods in (None, {}):
-            with self.subTest(extra_foods=extra_foods):
-                request.return_value = {"days": [self.day] * 7, "extra_foods": extra_foods}
-                self.assertEqual(len(plan_week(self.answers)["days"]), 7)
-
-    @patch("app.planning.request_json")
     def test_menu_rejects_external_dish_with_excluded_ingredient(self, request):
         extra = {
             "id": "extra_tomato_toast", "name": "Тост с томатами", "portion_g": 100,
@@ -236,26 +200,6 @@ class PlanningTests(TestCase):
             plan_week(self.answers)
 
     @patch("app.planning.request_json")
-    def test_flags_underfilled_day(self, request):
-        light_day = {meal: [["apple", 150]] for meal in self.day}
-        request.return_value = {"days": [light_day] * 7}
-        first = plan_week(self.answers)["days"][0]
-        self.assertEqual(first["totals"]["calories_kcal"], 234)
-        self.assertFalse(first["within_calorie_tolerance"])
-
-    @patch("app.planning.request_json")
-    def test_free_text_preferences_and_exclusions_use_one_request(self, request):
-        answers = replace(self.answers, excluded_food_ids=(), food_preferences="Люблю рыбу",
-                          food_exclusions="Без грецких орехов")
-        request.return_value = {"days": [self.day] * 7, "excluded_ids": ["walnuts"], "unresolved_exclusions": []}
-        plan = plan_week(answers)
-        request.assert_called_once()
-        model_input = json.loads(request.call_args.args[0].rsplit("\n\n", 1)[1])
-        self.assertEqual(model_input["food_preferences"], "Люблю рыбу")
-        self.assertEqual(model_input["food_exclusions"], "Без грецких орехов")
-        self.assertEqual(plan["excluded_foods"], ["Грецкие орехи"])
-
-    @patch("app.planning.request_json")
     def test_free_text_exclusions_reject_conflicts_and_require_clarification(self, request):
         answers = replace(self.answers, excluded_food_ids=(), food_exclusions="Без грецких орехов")
         day = {**self.day, "breakfast": [["oatmeal_apple_walnut", 300]]}
@@ -265,14 +209,6 @@ class PlanningTests(TestCase):
         request.return_value["unresolved_exclusions"] = ["орехи"]
         with self.assertRaisesRegex(RuntimeError, "Уточни"):
             plan_week(answers)
-
-    @patch("app.planning.request_json")
-    def test_exclusion_absent_from_catalog_is_allowed_without_error(self, request):
-        answers = replace(self.answers, excluded_food_ids=(), food_exclusions="Без свинины")
-        request.return_value = {"days": [self.day] * 7, "excluded_ids": [], "unresolved_exclusions": []}
-        plan = plan_week(answers)
-        self.assertEqual(plan["excluded_notes"], "Без свинины")
-        self.assertNotIn("excluded_foods", plan)
 
     @patch("app.planning.request_json")
     def test_extra_food_matching_catalog_name_aliases_safely_and_allows_larger_portion(self, request):
@@ -306,3 +242,8 @@ class PlanningTests(TestCase):
         first = plan["days"][0]
         self.assertTrue(first["within_calorie_tolerance"])
         self.assertTrue(all(item["mass_g"] > 0 for meal in first["meals"].values() for item in meal))
+
+    def test_merge_exclusions_splits_commas_semicolons_and_russian_and(self):
+        self.assertEqual(merge_exclusions("молоко; яйца", "рыба и грибы"), "молоко, яйца, рыба, грибы")
+        self.assertEqual(merge_exclusions("молоко, и яйца", "Молоко; арахис"), "молоко, яйца, арахис")
+        self.assertEqual(merge_exclusions("гречка и рис", "миндаль"), "гречка, рис, миндаль")

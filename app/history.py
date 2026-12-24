@@ -1,35 +1,30 @@
 """Store confirmed meals, user profiles, and plans in a per-user SQLite database."""
 
 import json
+import math
 import sqlite3
+import threading
+from collections import defaultdict
+from collections.abc import Mapping
 from contextlib import closing, contextmanager
 from datetime import date, datetime, time, timedelta, timezone, tzinfo
 from pathlib import Path
+from typing import TypeVar, cast
 from uuid import uuid4
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from .nutrition import NUTRIENTS, Questionnaire
 from .recognition import NUMERIC_FIELDS, validate_prediction
+from .records import (
+    DailySummary, DayTotals, Draft, EntryChange, MealEntry, PeriodDay, PeriodStats,
+    Prediction, Workout, WorkoutEntry,
+)
 
 DB_PATH = Path(__file__).resolve().parent.parent / "foodbalance.sqlite3"
 Database = str | Path | sqlite3.Connection
 DEFAULT_TZ = "Europe/Moscow"
 
-WORKOUT_TABLE = """CREATE TABLE IF NOT EXISTS workouts (
-    user_id TEXT NOT NULL,
-    workout_id TEXT NOT NULL,
-    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
-    kind TEXT NOT NULL CHECK (kind IN ('cardio', 'strength')),
-    activity_id TEXT NOT NULL,
-    activity_name TEXT NOT NULL,
-    duration_min REAL NOT NULL,
-    estimated_kcal REAL NOT NULL,
-    PRIMARY KEY (user_id, workout_id)
-);"""
-WORKOUT_INDEX = """CREATE INDEX IF NOT EXISTS workouts_by_user_time
-    ON workouts (user_id, created_at DESC);"""
-
-SCHEMA = f"""
+SCHEMA = """
 CREATE TABLE IF NOT EXISTS food_history (
     user_id TEXT NOT NULL,
     entry_id TEXT NOT NULL,
@@ -40,6 +35,7 @@ CREATE TABLE IF NOT EXISTS food_history (
     protein_g REAL,
     fat_g REAL,
     carbs_g REAL,
+    bases_json TEXT,
     PRIMARY KEY (user_id, entry_id)
 );
 CREATE INDEX IF NOT EXISTS food_history_by_user_time
@@ -65,8 +61,20 @@ CREATE TABLE IF NOT EXISTS user_profiles (
     food_preferences TEXT NOT NULL DEFAULT '',
     food_exclusions TEXT NOT NULL DEFAULT ''
 );
-{WORKOUT_TABLE}
-{WORKOUT_INDEX}
+CREATE TABLE IF NOT EXISTS workouts (
+    user_id TEXT NOT NULL,
+    workout_id TEXT NOT NULL,
+    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+    kind TEXT NOT NULL CHECK (kind IN ('cardio', 'strength')),
+    activity_id TEXT NOT NULL,
+    activity_name TEXT NOT NULL,
+    duration_min REAL NOT NULL,
+    estimated_kcal REAL NOT NULL,
+    met REAL,
+    PRIMARY KEY (user_id, workout_id)
+);
+CREATE INDEX IF NOT EXISTS workouts_by_user_time
+    ON workouts (user_id, created_at DESC);
 CREATE TABLE IF NOT EXISTS chat_sessions (
     user_id TEXT NOT NULL,
     session_id TEXT NOT NULL,
@@ -87,38 +95,33 @@ CREATE TABLE IF NOT EXISTS chat_messages (
 );
 CREATE INDEX IF NOT EXISTS chat_messages_by_session_time
     ON chat_messages (user_id, session_id, created_at ASC);
+CREATE TABLE IF NOT EXISTS weight_log (
+    user_id TEXT NOT NULL,
+    entry_date TEXT NOT NULL,
+    weight_kg REAL NOT NULL,
+    updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+    PRIMARY KEY (user_id, entry_date)
+);
 """
+
+
+_INIT_LOCK = threading.Lock()
+_INITIALIZED_DBS: set[tuple[str, int]] = set()
+_COLUMN_MIGRATIONS = (
+    ("food_history", "bases_json", "TEXT"),
+    ("workouts", "met", "REAL"),
+)
+
+
+def _ensure_columns(connection: sqlite3.Connection) -> None:
+    for table, column, col_type in _COLUMN_MIGRATIONS:
+        existing = {row["name"] for row in connection.execute(f"PRAGMA table_info({table})")}
+        if column not in existing:
+            connection.execute(f"ALTER TABLE {table} ADD COLUMN {column} {col_type}")
 
 
 def _db_exists(db_path: Database) -> bool:
     return isinstance(db_path, sqlite3.Connection) or Path(db_path).expanduser().is_file()
-
-
-def _migrate_workouts_table(connection: sqlite3.Connection) -> None:
-    """Replace the old global workout ID with a per-user key, keeping legacy notes."""
-    columns = {row["name"]: row["pk"] for row in connection.execute("PRAGMA table_info(workouts)")}
-    if columns.get("user_id") or columns.get("workout_id") != 1:
-        return
-
-    with connection:
-        connection.execute("BEGIN IMMEDIATE")
-        connection.execute("ALTER TABLE workouts RENAME TO workouts_legacy")
-        connection.execute(WORKOUT_TABLE)
-        fields = "user_id, workout_id, created_at, kind, activity_id, activity_name, duration_min, estimated_kcal"
-        if "notes" in columns:
-            connection.execute("ALTER TABLE workouts ADD COLUMN notes TEXT NOT NULL DEFAULT ''")
-            fields += ", notes"
-        connection.execute(f"INSERT INTO workouts ({fields}) SELECT {fields} FROM workouts_legacy")
-        connection.execute("DROP TABLE workouts_legacy")
-        connection.execute(WORKOUT_INDEX)
-
-
-def _migrate_chat_sessions_summary(connection: sqlite3.Connection) -> None:
-    cols = {row["name"] for row in connection.execute("PRAGMA table_info(chat_sessions)").fetchall()}
-    if "summary" not in cols:
-        connection.execute("ALTER TABLE chat_sessions ADD COLUMN summary TEXT NOT NULL DEFAULT ''")
-    if "summarized_through_rowid" not in cols:
-        connection.execute("ALTER TABLE chat_sessions ADD COLUMN summarized_through_rowid INTEGER NOT NULL DEFAULT 0")
 
 
 @contextmanager
@@ -127,11 +130,18 @@ def _open_history(db_path: Database):
         # The caller owns the transaction. Running executescript here would commit it.
         yield db_path
         return
-    with closing(sqlite3.connect(Path(db_path).expanduser())) as connection, connection:
+    path = Path(db_path).expanduser().resolve()
+    with closing(sqlite3.connect(path)) as connection, connection:
         connection.row_factory = sqlite3.Row
-        connection.executescript(SCHEMA)
-        _migrate_workouts_table(connection)
-        _migrate_chat_sessions_summary(connection)
+        connection.execute("PRAGMA busy_timeout = 5000")
+        key = (str(path), path.stat().st_ino)
+        if key not in _INITIALIZED_DBS:
+            with _INIT_LOCK:
+                if key not in _INITIALIZED_DBS:
+                    connection.execute("PRAGMA journal_mode = WAL")
+                    connection.executescript(SCHEMA)
+                    _ensure_columns(connection)
+                    _INITIALIZED_DBS.add(key)
         yield connection
 
 
@@ -145,12 +155,13 @@ def transaction(db_path: str | Path):
 
 def save_prediction(
     user_id: int | str,
-    prediction: dict[str, str | float | None],
+    prediction: Prediction,
     *,
     entry_id: str | None = None,
+    bases: list[dict] | None = None,
     db_path: Database = DB_PATH,
 ) -> str:
-    """Save after confirmation. Reuse entry_id on retries to avoid duplicates."""
+    """Reuse entry_id on retries to avoid duplicate meals."""
     result = validate_prediction(prediction)
     if result["product"] is None:
         raise ValueError("Для записи в историю нужно название продукта.")
@@ -158,20 +169,21 @@ def save_prediction(
     if entry_id is None:
         entry_id = uuid4().hex
     values = tuple(result[field] for field in NUMERIC_FIELDS)
+    encoded_bases = json.dumps(bases, ensure_ascii=False, allow_nan=False) if bases else None
     with _open_history(db_path) as connection:
         connection.execute(
             """INSERT INTO food_history (
-                user_id, entry_id, product, mass_g, calories_kcal, protein_g, fat_g, carbs_g
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                user_id, entry_id, product, mass_g, calories_kcal, protein_g, fat_g, carbs_g, bases_json
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
             ON CONFLICT (user_id, entry_id) DO NOTHING""",
-            (str(user_id), entry_id, result["product"], *values),
+            (str(user_id), entry_id, result["product"], *values, encoded_bases),
         )
     return entry_id
 
 
 def get_history(
     user_id: int | str, *, limit: int = 20, db_path: Database = DB_PATH
-) -> list[dict]:
+) -> list[MealEntry]:
     """Return a user's recent entries, with the latest first and timestamps in UTC."""
     if type(limit) is not int or limit < 1:
         raise ValueError("limit должен быть положительным целым числом.")
@@ -184,7 +196,7 @@ def get_history(
             ORDER BY created_at DESC, rowid DESC LIMIT ?""",
             (str(user_id), limit),
         )
-        return [dict(row) for row in rows]
+        return [cast(MealEntry, dict(row)) for row in rows]
 
 
 def local_timezone(tz_name: str = DEFAULT_TZ) -> tzinfo:
@@ -196,48 +208,43 @@ def local_timezone(tz_name: str = DEFAULT_TZ) -> tzinfo:
         raise
 
 
-def get_daily_summary(
-    user_id: int | str,
-    *,
-    target_date: date | None = None,
-    tz_name: str = DEFAULT_TZ,
-    db_path: Database = DB_PATH,
-) -> dict:
-    """Summarize logged nutrition for one local day and compare with saved targets."""
-    tz = local_timezone(tz_name)
-    day = target_date or datetime.now(tz).date()
-    start_utc = datetime.combine(day, time.min, tzinfo=tz).astimezone(timezone.utc)
-    end_utc = start_utc + timedelta(days=1)
-    start_iso = start_utc.strftime("%Y-%m-%dT%H:%M:%S.000Z")
-    end_iso = end_utc.strftime("%Y-%m-%dT%H:%M:%S.000Z")
+def _utc_midnight(day: date, tz: tzinfo) -> str:
+    local = datetime.combine(day, time.min, tzinfo=tz)
+    return local.astimezone(timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z")
 
-    entries: list[dict] = []
-    workouts: list[dict] = []
-    if _db_exists(db_path):
-        with _open_history(db_path) as connection:
-            rows = connection.execute(
-                """SELECT entry_id, created_at, product, mass_g, calories_kcal, protein_g, fat_g, carbs_g
-                FROM food_history
-                WHERE user_id = ? AND created_at >= ? AND created_at < ?
-                ORDER BY created_at ASC, rowid ASC""",
-                (str(user_id), start_iso, end_iso),
-            )
-            entries = [dict(row) for row in rows]
-            workout_rows = connection.execute(
-                """SELECT workout_id, created_at, kind, activity_id, activity_name,
-                    duration_min, estimated_kcal
-                FROM workouts
-                WHERE user_id = ? AND created_at >= ? AND created_at < ?
-                ORDER BY created_at ASC, rowid ASC""",
-                (str(user_id), start_iso, end_iso),
-            )
-            workouts = [dict(row) for row in workout_rows]
 
+def _diary_rows(
+    db_path: Database, user_id: int | str, first: date, last: date, tz: tzinfo
+) -> tuple[list[MealEntry], list[WorkoutEntry]]:
+    """Read an inclusive range of local dates using UTC timestamps in SQLite."""
+    if not _db_exists(db_path):
+        return [], []
+    bounds = (str(user_id), _utc_midnight(first, tz), _utc_midnight(last + timedelta(days=1), tz))
+    with _open_history(db_path) as db:
+        meals = db.execute(
+            """SELECT entry_id, created_at, product, mass_g, calories_kcal, protein_g, fat_g, carbs_g
+               FROM food_history WHERE user_id = ? AND created_at >= ? AND created_at < ?
+               ORDER BY created_at, rowid""",
+            bounds,
+        )
+        workouts = db.execute(
+            """SELECT workout_id, created_at, kind, activity_id, activity_name, duration_min, estimated_kcal
+               FROM workouts WHERE user_id = ? AND created_at >= ? AND created_at < ?
+               ORDER BY created_at, rowid""",
+            bounds,
+        )
+        return (
+            [cast(MealEntry, dict(row)) for row in meals],
+            [cast(WorkoutEntry, dict(row)) for row in workouts],
+        )
+
+
+def _day_totals(entries: list[MealEntry], workouts: list[WorkoutEntry]) -> DayTotals:
     totals = dict.fromkeys(NUTRIENTS, 0.0)
     missing_counts = dict.fromkeys(NUTRIENTS, 0)
     for entry in entries:
         for nutrient in NUTRIENTS:
-            value = entry.get(nutrient)
+            value = entry[nutrient]
             if value is None:
                 missing_counts[nutrient] += 1
             else:
@@ -245,30 +252,37 @@ def get_daily_summary(
     totals = {nutrient: round(value, 1) for nutrient, value in totals.items()}
     burned_kcal = round(sum(float(w["estimated_kcal"]) for w in workouts), 1)
 
-    targets = get_saved_targets(str(user_id), db_path=db_path)
+    return {"totals": totals, "missing_counts": missing_counts, "burned_kcal": burned_kcal}
+
+
+def get_daily_summary(
+    user_id: int | str,
+    *,
+    target_date: date | None = None,
+    tz_name: str = DEFAULT_TZ,
+    db_path: Database = DB_PATH,
+) -> DailySummary:
+    tz = local_timezone(tz_name)
+    day = target_date or datetime.now(tz).date()
+    entries, workouts = _diary_rows(db_path, user_id, day, day, tz)
+    summary = _day_totals(entries, workouts)
+    targets = get_saved_targets(user_id, db_path=db_path)
     remaining = None
     if targets is not None:
-        remaining = {
-            nutrient: round(
-                targets[nutrient] + (burned_kcal if nutrient == "calories_kcal" else 0.0) - totals[nutrient],
-                1,
-            )
-            for nutrient in NUTRIENTS
-        }
+        budget: dict[str, float] = dict(targets)
+        budget["calories_kcal"] += summary["burned_kcal"]
+        remaining = {n: round(budget[n] - summary["totals"][n], 1) for n in NUTRIENTS}
     return {
         "date": day.isoformat(),
         "entries": entries,
         "workouts": workouts,
-        "burned_kcal": burned_kcal,
-        "totals": totals,
-        "missing_counts": missing_counts,
+        **summary,
         "targets": targets,
         "remaining": remaining,
     }
 
 
-def save_plan(user_id: int | str, kind: str, payload: dict, *, db_path: Database = DB_PATH) -> str:
-    """Save a confirmed targets or weekly menu result."""
+def save_plan(user_id: int | str, kind: str, payload: Mapping, *, db_path: Database = DB_PATH) -> str:
     plan_id = uuid4().hex
     with _open_history(db_path) as connection:
         connection.execute(
@@ -290,6 +304,161 @@ def get_plans(user_id: int | str, *, db_path: Database = DB_PATH) -> list[dict]:
         return [{**dict(row), "payload": json.loads(row["payload"])} for row in rows]
 
 
+def delete_plan(
+    user_id: int | str, plan_id: str, *, db_path: Database = DB_PATH
+) -> bool:
+    """Delete a saved weekly menu without touching daily targets."""
+    if not isinstance(plan_id, str) or not plan_id.strip():
+        raise ValueError("Нужен ID меню.")
+    if not _db_exists(db_path):
+        return False
+    with _open_history(db_path) as connection:
+        cursor = connection.execute(
+            "DELETE FROM saved_plans WHERE user_id = ? AND plan_id = ? AND kind = 'week'",
+            (str(user_id), plan_id.strip()),
+        )
+        return cursor.rowcount > 0
+
+
+def _parse_entry_date(entry_date: date | str | None, tz_name: str = DEFAULT_TZ) -> str:
+    if entry_date is None:
+        return datetime.now(local_timezone(tz_name)).date().isoformat()
+    if isinstance(entry_date, date):
+        return entry_date.isoformat()
+    if isinstance(entry_date, str):
+        try:
+            return date.fromisoformat(entry_date.strip()).isoformat()
+        except ValueError:
+            raise ValueError("Укажи дату в формате ГГГГ-ММ-ДД.") from None
+    raise ValueError("Укажи дату в формате ГГГГ-ММ-ДД.")
+
+
+def save_weight(
+    user_id: int | str,
+    weight_kg: float,
+    *,
+    entry_date: date | str | None = None,
+    tz_name: str = DEFAULT_TZ,
+    db_path: Database = DB_PATH,
+) -> dict:
+    if isinstance(weight_kg, bool) or type(weight_kg) not in (int, float) or not math.isfinite(weight_kg) or not 20 <= weight_kg <= 400:
+        raise ValueError("Вес должен быть числом от 20 до 400 кг.")
+    day = _parse_entry_date(entry_date, tz_name)
+    value = round(float(weight_kg), 2)
+    with _open_history(db_path) as connection:
+        connection.execute(
+            """INSERT INTO weight_log (user_id, entry_date, weight_kg)
+            VALUES (?, ?, ?)
+            ON CONFLICT (user_id, entry_date) DO UPDATE SET
+                weight_kg = excluded.weight_kg,
+                updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')""",
+            (str(user_id), day, value),
+        )
+    return {"entry_date": day, "weight_kg": value}
+
+
+def get_weight_history(
+    user_id: int | str, *, limit: int = 90, db_path: Database = DB_PATH
+) -> list[dict]:
+    if type(limit) is not int or limit < 1:
+        raise ValueError("limit должен быть положительным целым числом.")
+    if not _db_exists(db_path):
+        return []
+    with _open_history(db_path) as connection:
+        rows = connection.execute(
+            """SELECT entry_date, weight_kg, updated_at
+            FROM weight_log WHERE user_id = ?
+            ORDER BY entry_date DESC LIMIT ?""",
+            (str(user_id), limit),
+        )
+        return [dict(row) for row in rows]
+
+
+def delete_weight(
+    user_id: int | str, entry_date: date | str, *, db_path: Database = DB_PATH
+) -> bool:
+    day = _parse_entry_date(entry_date)
+    if not _db_exists(db_path):
+        return False
+    with _open_history(db_path) as connection:
+        cursor = connection.execute(
+            "DELETE FROM weight_log WHERE user_id = ? AND entry_date = ?",
+            (str(user_id), day),
+        )
+        return cursor.rowcount > 0
+
+
+_Entry = TypeVar("_Entry", MealEntry, WorkoutEntry)
+
+
+def _group_by_day(rows: list[_Entry], tz: tzinfo) -> dict[date, list[_Entry]]:
+    grouped: dict[date, list[_Entry]] = defaultdict(list)
+    for row in rows:
+        day = datetime.fromisoformat(row["created_at"]).astimezone(tz).date()
+        grouped[day].append(row)
+    return grouped
+
+
+def get_period_stats(
+    user_id: int | str,
+    *,
+    days: int = 7,
+    end_date: date | None = None,
+    tz_name: str = DEFAULT_TZ,
+    db_path: Database = DB_PATH,
+) -> PeriodStats:
+    if type(days) is not int or not 1 <= days <= 90:
+        raise ValueError("Период должен быть от 1 до 90 дней.")
+    tz = local_timezone(tz_name)
+    last_day = end_date or datetime.now(tz).date()
+    first_day = last_day - timedelta(days=days - 1)
+    entries, workouts = _diary_rows(db_path, user_id, first_day, last_day, tz)
+    meals_by_day = _group_by_day(entries, tz)
+    workouts_by_day = _group_by_day(workouts, tz)
+
+    daily: list[PeriodDay] = []
+    for offset in range(days):
+        day = first_day + timedelta(days=offset)
+        meals = meals_by_day[day]
+        activities = workouts_by_day[day]
+        daily.append({
+            "date": day.isoformat(),
+            "entries_count": len(meals),
+            "workouts_count": len(activities),
+            **_day_totals(meals, activities),
+        })
+
+    logged = [d for d in daily if d["entries_count"] > 0]
+    averages = (
+        {n: round(sum(d["totals"][n] for d in logged) / len(logged), 1) for n in NUTRIENTS}
+        if logged
+        else dict.fromkeys(NUTRIENTS, 0.0)
+    )
+    return {
+        "days_count": days,
+        "start_date": first_day.isoformat(),
+        "end_date": last_day.isoformat(),
+        "logged_days": len(logged),
+        "total_workouts": sum(d["workouts_count"] for d in daily),
+        "total_burned_kcal": round(sum(d["burned_kcal"] for d in daily), 1),
+        "averages": averages,
+        "targets": get_saved_targets(str(user_id), db_path=db_path),
+        "days": daily,
+    }
+
+
+def list_users(*, db_path: Database = DB_PATH) -> list[str]:
+    """Return known user IDs across app tables, always including 'local'."""
+    users = {"local"}
+    if _db_exists(db_path):
+        with _open_history(db_path) as connection:
+            for table in ("user_profiles", "food_history", "workouts", "saved_plans", "weight_log", "chat_sessions"):
+                for row in connection.execute(f"SELECT DISTINCT user_id FROM {table}"):
+                    if row[0]:
+                        users.add(str(row[0]))
+    return sorted(users, key=lambda u: (u != "local", u.casefold()))
+
+
 def get_saved_targets(user_id: int | str, *, db_path: Database = DB_PATH) -> dict[str, int] | None:
     """Prefer confirmed targets, falling back to the targets of a confirmed menu."""
     if not _db_exists(db_path):
@@ -306,7 +475,6 @@ def get_saved_targets(user_id: int | str, *, db_path: Database = DB_PATH) -> dic
 def save_profile(
     user_id: int | str, answers: Questionnaire, *, db_path: Database = DB_PATH
 ) -> None:
-    """Insert or update the user's questionnaire and food preferences."""
     with _open_history(db_path) as connection:
         connection.execute(
             """INSERT INTO user_profiles (
@@ -338,7 +506,6 @@ def save_profile(
 
 
 def get_profile(user_id: int | str, *, db_path: Database = DB_PATH) -> Questionnaire | None:
-    """Return the saved questionnaire profile for the user, if any."""
     if not _db_exists(db_path):
         return None
     with _open_history(db_path) as connection:
@@ -364,20 +531,20 @@ def get_profile(user_id: int | str, *, db_path: Database = DB_PATH) -> Questionn
 
 def save_workout(
     user_id: int | str,
-    workout: dict[str, object],
+    workout: Workout,
     *,
     workout_id: str | None = None,
     db_path: Database = DB_PATH,
 ) -> str:
-    """Save a confirmed workout entry. Reuse workout_id on retries to avoid duplicates."""
+    """Reuse workout_id on retries to avoid duplicate workouts."""
     if workout_id is None:
         workout_id = uuid4().hex
     with _open_history(db_path) as connection:
         connection.execute(
             """INSERT INTO workouts (
                 workout_id, user_id, kind, activity_id, activity_name,
-                duration_min, estimated_kcal
-            ) VALUES (?, ?, ?, ?, ?, ?, ?)
+                duration_min, estimated_kcal, met
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
             ON CONFLICT (user_id, workout_id) DO NOTHING""",
             (
                 workout_id,
@@ -387,6 +554,7 @@ def save_workout(
                 str(workout["activity_name"]),
                 float(workout["duration_min"]),
                 float(workout["estimated_kcal"]),
+                float(workout["met"]) if workout.get("met") is not None else None,
             ),
         )
     return workout_id
@@ -394,7 +562,7 @@ def save_workout(
 
 def get_workouts(
     user_id: int | str, *, limit: int = 20, db_path: Database = DB_PATH
-) -> list[dict]:
+) -> list[WorkoutEntry]:
     if type(limit) is not int or limit < 1:
         raise ValueError("limit должен быть положительным целым числом.")
     if not _db_exists(db_path):
@@ -402,12 +570,12 @@ def get_workouts(
     with _open_history(db_path) as connection:
         rows = connection.execute(
             """SELECT workout_id, created_at, kind, activity_id, activity_name,
-                duration_min, estimated_kcal
+                duration_min, estimated_kcal, met
             FROM workouts WHERE user_id = ?
             ORDER BY created_at DESC, rowid DESC LIMIT ?""",
             (str(user_id), limit),
         )
-        return [dict(row) for row in rows]
+        return [cast(WorkoutEntry, dict(row)) for row in rows]
 
 
 def append_chat_message(
@@ -466,15 +634,18 @@ def get_chat_messages(
         ]
 
 
-def last_dialog_message_id(db: sqlite3.Connection, user_id: str, session_id: str) -> str | None:
+def last_dialog_message_id(db_path: Database, user_id: str, session_id: str) -> str | None:
     """Use the same roles and insertion order as the agent's context window."""
-    row = db.execute(
-        """SELECT message_id FROM chat_messages
-        WHERE user_id = ? AND session_id = ? AND role IN ('user', 'assistant')
-        ORDER BY rowid DESC LIMIT 1""",
-        (user_id, session_id),
-    ).fetchone()
-    return row["message_id"] if row else None
+    if not _db_exists(db_path):
+        return None
+    with _open_history(db_path) as db:
+        row = db.execute(
+            """SELECT message_id FROM chat_messages
+               WHERE user_id = ? AND session_id = ? AND role IN ('user', 'assistant')
+               ORDER BY rowid DESC LIMIT 1""",
+            (user_id, session_id),
+        ).fetchone()
+        return row["message_id"] if row else None
 
 
 def get_chat_summary(
@@ -534,31 +705,29 @@ def get_unsummarized_chat_messages(
 
 def get_pending_action(
     user_id: int | str, *, session_id: str = "default", db_path: Database = DB_PATH
-) -> dict | None:
+) -> Draft | None:
     if not _db_exists(db_path):
         return None
     with _open_history(db_path) as connection:
         row = connection.execute(
-            "SELECT pending_action, updated_at FROM chat_sessions WHERE user_id = ? AND session_id = ?",
+            "SELECT pending_action FROM chat_sessions WHERE user_id = ? AND session_id = ?",
             (str(user_id), str(session_id)),
         ).fetchone()
         if not row or not row["pending_action"]:
             return None
-        action = json.loads(row["pending_action"])
-        # Legacy drafts predate UUIDs. All new versions receive a fresh UUID.
-        action.setdefault("draft_id", f"legacy-{row['updated_at']}")
-        return action
+        return json.loads(row["pending_action"])
 
 
 def set_pending_action(
     user_id: int | str,
-    action: dict | None,
+    action: Draft | None,
     *,
     session_id: str = "default",
     db_path: Database = DB_PATH,
 ) -> None:
     if action is not None and "draft_id" not in action:
-        action = {**action, "draft_id": uuid4().hex}
+        action = action.copy()
+        action["draft_id"] = uuid4().hex
     encoded = json.dumps(action, ensure_ascii=False, allow_nan=False) if action is not None else None
     with _open_history(db_path) as connection:
         connection.execute(
@@ -584,4 +753,61 @@ def clear_chat_session(
         connection.execute(
             "DELETE FROM chat_sessions WHERE user_id = ? AND session_id = ?",
             (str(user_id), str(session_id)),
+        )
+
+
+def diary_entry(user_id: str, kind: str, entry_id: str, *, db_path: Database) -> dict:
+    if not isinstance(entry_id, str) or not entry_id:
+        raise ValueError("Нужен ID записи.")
+    if kind == "meal":
+        query = """SELECT entry_id, created_at, product, mass_g, calories_kcal, protein_g, fat_g, carbs_g
+                   FROM food_history WHERE user_id = ? AND entry_id = ?"""
+    elif kind == "workout":
+        query = """SELECT workout_id, created_at, kind, activity_id, activity_name, duration_min, estimated_kcal
+                   FROM workouts WHERE user_id = ? AND workout_id = ?"""
+    else:
+        raise ValueError("Нужен тип записи meal или workout.")
+    with _open_history(db_path) as db:
+        row = db.execute(query, (str(user_id), entry_id)).fetchone()
+    if row is None:
+        raise ValueError("Запись не найдена.")
+    return dict(row)
+
+
+def diary_bases(user_id: str, entry_id: str, *, db_path: Database) -> list[dict]:
+    """Return stored nutrition bases for exact rescaling on subsequent edits."""
+    if not _db_exists(db_path):
+        return []
+    with _open_history(db_path) as db:
+        row = db.execute(
+            "SELECT bases_json FROM food_history WHERE user_id = ? AND entry_id = ?",
+            (str(user_id), entry_id),
+        ).fetchone()
+    if not row or not row["bases_json"]:
+        return []
+    return json.loads(row["bases_json"])
+
+
+def apply_entry_change(db: sqlite3.Connection, user_id: str, change: EntryChange) -> None:
+    """Reject edits if the row changed after the preview."""
+    kind = change["kind"]
+    key = (str(user_id), change["entry_id"])
+    if diary_entry(user_id, kind, key[1], db_path=db) != change["before"]:
+        raise ValueError("Запись уже изменилась. Проверь актуальные данные.")
+    after = change["after"]
+    if after is None:
+        if kind == "meal":
+            db.execute("DELETE FROM food_history WHERE user_id = ? AND entry_id = ?", key)
+        else:
+            db.execute("DELETE FROM workouts WHERE user_id = ? AND workout_id = ?", key)
+    elif kind == "meal":
+        db.execute(
+            """UPDATE food_history SET mass_g=?, calories_kcal=?, protein_g=?, fat_g=?, carbs_g=?
+               WHERE user_id=? AND entry_id=?""",
+            (after["mass_g"], *(after[n] for n in NUTRIENTS), *key),
+        )
+    else:
+        db.execute(
+            "UPDATE workouts SET duration_min=?, estimated_kcal=? WHERE user_id=? AND workout_id=?",
+            (after["duration_min"], after["estimated_kcal"], *key),
         )

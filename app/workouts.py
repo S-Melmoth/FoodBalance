@@ -3,11 +3,12 @@
 from __future__ import annotations
 
 import json
-import math
 import re
 
 from .gemma import request_json
 from .guardrails import check_input
+from .nutrition import is_finite_number
+from .records import Workout
 from .prompts import WORKOUT_MET_PROMPT, WORKOUT_MET_SCHEMA
 from .references import WORKOUT_ACTIVITIES
 
@@ -47,9 +48,9 @@ def parse_workout(text: str) -> dict | None:
 
 
 def _validate_workout(duration_min: float, weight_kg: float) -> None:
-    if type(duration_min) not in (int, float) or not math.isfinite(duration_min) or not 1 <= duration_min <= 600:
+    if not is_finite_number(duration_min) or not 1 <= duration_min <= 600:
         raise ValueError("Длительность тренировки должна быть от 1 до 600 минут.")
-    if type(weight_kg) not in (int, float) or not math.isfinite(weight_kg) or weight_kg <= 0:
+    if not is_finite_number(weight_kg) or weight_kg <= 0:
         raise ValueError("Для расчёта расхода калорий нужен корректный вес из профиля.")
 
 
@@ -68,7 +69,7 @@ def _estimate_intensity(description: str, duration_min: float) -> tuple[str, flo
         kind, met = result.get("kind"), result.get("met")
         if kind == "unknown":
             raise ValueError("Уточни, чем занимался и в каком темпе.")
-        if kind in ("cardio", "strength") and type(met) in (int, float) and 1 <= met <= 30:
+        if kind in ("cardio", "strength") and is_finite_number(met) and 1.0 < met <= 30:
             return kind, float(met)
     raise RuntimeError("Не удалось оценить нагрузку. Уточни описание и попробуй еще раз.")
 
@@ -81,23 +82,25 @@ def calculate_workout_kcal(activity_id: str, duration_min: float, weight_kg: flo
 
 
 def _calories(met: float, duration_min: float, weight_kg: float) -> float:
-    return round(met * weight_kg * (duration_min / 60.0), 1)
+    """Use Net MET (MET - 1) because resting metabolism (1 MET) is already in BMR targets."""
+    return round(max(met - 1.0, 0.0) * weight_kg * (duration_min / 60.0), 1)
 
 
 def build_workout_entry(
     activity_id: str, duration_min: float, weight_kg: float, *, description: str = ""
-) -> dict:
+) -> Workout:
     if not isinstance(description, str) or len(description) > 200:
         raise ValueError("Описание тренировки должно быть текстом до 200 символов.")
     description = description.strip()
     matched = find_activity(description)
     if activity_id and matched and activity_id != matched:
         raise ValueError("Описание тренировки не соответствует выбранному виду нагрузки.")
-    activity_id = activity_id or matched
+    activity_id = activity_id or matched or ""
     if activity_id:
         kcal = calculate_workout_kcal(activity_id, duration_min, weight_kg)
         item = WORKOUT_ACTIVITIES[activity_id]
         kind = item["kind"]
+        met = float(item["met"])
         name = description or item["label"]
     elif description:
         _validate_workout(duration_min, weight_kg)
@@ -114,4 +117,5 @@ def build_workout_entry(
         "activity_name": name,
         "duration_min": round(float(duration_min), 1),
         "estimated_kcal": kcal,
+        "met": round(met, 2),
     }

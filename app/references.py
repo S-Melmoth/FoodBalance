@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import re
 from pathlib import Path
+from typing import NotRequired, TypedDict
 
 WORKOUT_ACTIVITIES = json.loads(
     (Path(__file__).resolve().parents[1] / "data" / "workouts.json").read_text(encoding="utf-8")
@@ -18,7 +19,16 @@ def list_workout_activities() -> list[dict[str, object]]:
     ]
 
 
-GUIDELINES: tuple[dict[str, object], ...] = (
+class Guideline(TypedDict):
+    id: str
+    title: str
+    keywords: tuple[str, ...]
+    summary: str
+    source: str
+    activities: NotRequired[list[dict[str, object]]]
+
+
+GUIDELINES: tuple[Guideline, ...] = (
     {
         "id": "who_activity",
         "title": "ВОЗ: рекомендации по физической активности (взрослые 18–64 лет)",
@@ -85,17 +95,16 @@ GUIDELINES: tuple[dict[str, object], ...] = (
             "compendium", "burn", "running", "walking", "cycling", "swimming",
         ),
         "summary": (
-            "Расход энергии за тренировку в FoodBalance оценивается приближённо по таблице MET: "
-            "ккал = MET × вес_кг × (минуты / 60). Это средний популяционный ориентир без учёта "
-            "индивидуального пульса, рельефа и техники."
+            "Дополнительный расход энергии сверх покоя оценивается по таблице MET (Net MET): "
+            "ккал = (MET - 1) × вес_кг × (минуты / 60), поскольку базовый обмен (1 MET) уже учтён в дневной цели. "
+            "Это средний популяционный ориентир без учёта индивидуального пульса, рельефа и техники."
         ),
         "source": "https://pacompendium.com/",
     },
 )
 
 
-def lookup_guidelines(topic: str, *, limit: int = 3) -> list[dict[str, object]]:
-    """Return matching reference notes with verifiable source URLs."""
+def lookup_guidelines(topic: str, *, limit: int = 3) -> list[Guideline]:
     tokens = re.findall(r"[а-яёa-z0-9]+", topic.casefold().replace("ё", "е"))
     if not tokens:
         return list(GUIDELINES[:limit])
@@ -104,7 +113,7 @@ def lookup_guidelines(topic: str, *, limit: int = 3) -> list[dict[str, object]]:
         haystack = f"{item['title']} {item['summary']}".casefold().replace("ё", "е")
         score = 0
         for kw in item["keywords"]:
-            if any((t == kw) or (len(t) >= 3 and (kw in t or t in kw)) for t in tokens):
+            if any((t == kw) or (len(kw) > 3 and len(t) >= 3 and (kw in t or t in kw)) for t in tokens):
                 score += 2
         score += sum(1 for t in tokens if len(t) >= 3 and t in haystack)
         if score > 0:

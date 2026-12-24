@@ -7,7 +7,7 @@ import re
 
 from .nutrition import MIN_DAILY_CALORIES
 
-MAX_INPUT_CHARS = 2000
+MAX_INPUT_CHARS = 4000
 
 _INVISIBLE_CHARS = re.compile(r"[\u200b-\u200f\u202a-\u202e\u2060-\u206f\ufeff]")
 

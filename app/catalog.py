@@ -1,24 +1,34 @@
 """Load and validate food data and calculate recipe nutrition."""
 
-from dataclasses import dataclass
 import json
-import math
+from dataclasses import dataclass
 from pathlib import Path
+from typing import NotRequired, TypedDict, cast
 
-from .nutrition import NUTRIENTS
+from .nutrition import NUTRIENTS, is_finite_number
 
 
 CATALOG_PATH = Path(__file__).resolve().parent.parent / "data" / "catalog.mock.json"
 
 
+class CatalogItem(TypedDict):
+    id: str
+    name: str
+    portion_g: float
+    per_100g: dict[str, float]
+    ingredients_g: NotRequired[dict[str, float]]
+    ingredient_ids: NotRequired[list[str]]
+    nutrition_source: NotRequired[str]
+
+
 @dataclass(frozen=True)
 class Catalog:
     source: str
-    items: dict[str, dict]
+    items: dict[str, CatalogItem]
 
 
 def _is_positive_number(value: object) -> bool:
-    return type(value) in (int, float) and math.isfinite(value) and value > 0
+    return is_finite_number(value) and value > 0
 
 
 def _index_entries(entries: list[dict], existing: dict[str, dict]) -> dict[str, dict]:
@@ -47,7 +57,7 @@ def read_catalog(path: Path = CATALOG_PATH) -> Catalog:
         if not _is_positive_number(food.get("portion_g")):
             raise ValueError(f"Некорректная типовая порция: {food_id}.")
         if not isinstance(nutrients, dict) or nutrients.keys() != set(NUTRIENTS) or any(
-            type(value) not in (int, float) or not math.isfinite(value) or value < 0
+            not is_finite_number(value) or value < 0
             for value in nutrients.values()
         ):
             raise ValueError(f"Некорректные КБЖУ на 100 г: {food_id}.")
@@ -72,9 +82,8 @@ def read_catalog(path: Path = CATALOG_PATH) -> Catalog:
                 for nutrient in NUTRIENTS
             },
         }
-    return Catalog(source=source, items=items)
+    return Catalog(source=source, items=cast(dict[str, CatalogItem], items))
 
 
-def load_catalog() -> dict[str, dict]:
-    """Return selectable items by ID with nutrition per 100 g."""
+def load_catalog() -> dict[str, CatalogItem]:
     return read_catalog().items

@@ -60,39 +60,128 @@ class DraftTests(TestCase):
     def pending(self):
         return get_pending_action("u", db_path=self.db)
 
-    def test_two_writes_in_one_response_keep_first_draft(self):
+    @patch("app.agent.request_agent_step", side_effect=AssertionError("unexpected model call"))
+    @patch("app.recognition.request_json")
+    def test_unnamed_label_keeps_printed_values_after_file_is_gone(self, request, _agent):
+        image = self.db.with_name("wrapper.jpg")
+        image.write_bytes(b"test")
+        request.return_value = {
+            "product": None,
+            "per_100g": {"calories_kcal": 540, "protein_g": 6, "fat_g": 32, "carbs_g": 57},
+            "per_serving": None,
+        }
+        result = chat_turn("u", "", image_path=image, image_kind="label", db_path=self.db)
+        image.unlink()
+        self.assertIn("Название:", result["reply"])
+        old = self.pending()
+        self.assertNotIn(str(image), json.dumps(old))
+        with self.assertRaisesRegex(ValueError, "название"):
+            confirm_pending_action("u", db_path=self.db)
+        reply = chat_turn("u", "Название: Паста", db_path=self.db)
+        self.assertIn("массу", reply["reply"])
+        chat_turn("u", "20 г", db_path=self.db)
+        self.assertEqual(self.pending()["payload"]["calories_kcal"], 108)
+        self.assertFalse(get_history("u", db_path=self.db))
+        with self.assertRaisesRegex(ValueError, "изменился"):
+            confirm_pending_action("u", draft_id=old["draft_id"], db_path=self.db)
+        confirm_pending_action("u", draft_id=self.pending()["draft_id"], db_path=self.db)
+        saved, = get_history("u", db_path=self.db)
+        self.assertEqual(saved["product"], "Паста")
+        self.assertEqual(saved["fat_g"], 6.4)
+        request.assert_called_once()
+
+    @patch("app.tools.read_label", side_effect=RuntimeError("unreadable"))
+    def test_unreadable_label_can_be_filled_manually_and_cancelled(self, read):
+        chat_turn("u", "", image_path="test.jpg", image_kind="label", grams=50, db_path=self.db)
+        reply = chat_turn("u", "Название: Хлопья", db_path=self.db)
+        self.assertIn("На 100 г", reply["reply"])
+        before = self.pending()
+        with self.assertRaisesRegex(ValueError, "калорийность"):
+            confirm_pending_action("u", db_path=self.db)
+        for invalid in ("350 1", "nan 12 6 62", "350 -1 6 62", "999 12 6 62", "350 12 6 62 1"):
+            result = chat_turn("u", "На 100 г: " + invalid, db_path=self.db)
+            self.assertFalse(result["tool_calls"][0]["ok"])
+            self.assertEqual(self.pending(), before)
+        result = chat_turn("u", "На 100 г: 350 12,5 6 62", db_path=self.db)
+        self.assertIn("Подтвердить?", result["reply"])
+        self.assertEqual(self.pending()["payload"]["calories_kcal"], 175)
+        chat_turn("u", "25 г", db_path=self.db)
+        self.assertEqual(self.pending()["payload"]["protein_g"], 3.125)
+        cancel_pending_action("u", db_path=self.db)
+        self.assertIsNone(self.pending())
+        self.assertFalse(get_history("u", db_path=self.db))
+        read.assert_called_once()
+
+    def test_meal_and_workout_advance_one_confirmation_at_a_time(self):
+        save_profile("u", self.profile, db_path=self.db)
         result = self.turn({"tool_calls": self.meal["tool_calls"] + self.walk["tool_calls"]})
-        self.assertIn("один черновик", result["reply"])
-        self.assertEqual([call["tool"] for call in result["tool_calls"]], ["preview_meal"])
-        self.assertEqual(self.pending()["kind"], "meal")
-        confirm_pending_action("u", db_path=self.db)
+        self.assertIn("Далее", result["reply"])
+        first = self.pending()
+        self.assertEqual(first["kind"], "meal")
+        confirm_pending_action("u", draft_id=first["draft_id"], db_path=self.db)
         self.assertEqual(len(get_history("u", db_path=self.db)), 1)
         self.assertEqual(get_workouts("u", db_path=self.db), [])
-
-    def test_next_turn_cannot_silently_replace_a_draft(self):
-        first = self.turn(self.meal)["pending_action"]
-        second = self.turn(self.walk)
-        self.assertFalse(second["tool_calls"][0]["ok"])
-        self.assertEqual(second["tool_calls"][0]["result"]["code"], "pending_draft")
-        self.assertEqual(first, self.pending())
-
-    def test_meal_reply_uses_draft_without_another_model_call(self):
-        with patch("app.agent.request_agent_step", side_effect=[self.meal]) as model:
-            result = chat_turn("u", "Запиши яблоко", db_path=self.db)
-        model.assert_called_once()
-        self.assertIn("Яблоко (100 г, 52 ккал)", result["reply"])
-        self.assertIn("Подтвердить", result["reply"])
-        self.assertEqual(self.pending(), result["pending_action"])
-        self.assertEqual(get_history("u", db_path=self.db), [])
-
-    def test_failed_model_call_after_read_leaves_no_messages(self):
-        with (
-            patch("app.agent.request_agent_step", side_effect=[step("get_user_state"), RuntimeError("offline")]),
-            self.assertRaises(RuntimeError),
-        ):
-            chat_turn("u", "Мой баланс", db_path=self.db)
+        self.assertEqual(self.pending()["kind"], "workout")
+        with self.assertRaises(ValueError):
+            confirm_pending_action("u", draft_id=first["draft_id"], db_path=self.db)
+        confirm_pending_action("u", db_path=self.db)
+        self.assertEqual(len(get_workouts("u", db_path=self.db)), 1)
         self.assertIsNone(self.pending())
-        self.assertEqual(get_chat_messages("u", db_path=self.db), [])
+
+    def test_revise_photo_without_sending_image_again(self):
+        photo = replace(apple(150), ingredients=({"name": "майонез"}, {"name": "сыр"}))
+        image = self.db.with_name("photo.png")
+        with patch("app.tools.estimate_photo", return_value=photo):
+            first = chat_turn("u", "Салат", image_path=image, image_kind="photo", db_path=self.db,
+                              respond=lambda _: step("preview_meal", kind="photo"))
+        response = {"product": "салат без майонеза", "catalog_id": None, "mass_g": 100,
+                    "per_100g": {"calories_kcal": 60, "protein_g": 2, "fat_g": 2, "carbs_g": 8}}
+        with patch("app.recognition.request_json", return_value=response) as request:
+            revised = self.turn(step("revise_meal", description="без майонеза"))["pending_action"]
+        self.assertNotIn("image", request.call_args.kwargs)
+        self.assertIn("майонез", request.call_args.args[0])
+        self.assertEqual(revised["payload"]["calories_kcal"], 90)
+        self.assertNotEqual(first["pending_action"]["draft_id"], revised["draft_id"])
+        self.assertEqual(revised["ingredients"], list(photo.ingredients))
+        self.assertEqual(revised["revisions"], ["без майонеза"])
+
+        second_response = {"product": "салат без майонеза и сыра", "catalog_id": None, "mass_g": 100,
+                           "per_100g": {"calories_kcal": 40, "protein_g": 1, "fat_g": 1, "carbs_g": 6}}
+        with patch("app.recognition.request_json", return_value=second_response) as second_request:
+            second = self.turn(step("revise_meal", description="и без сыра"))["pending_action"]
+        prompt = second_request.call_args.args[0]
+        self.assertIn("сыр", prompt)
+        self.assertIn("previous_corrections", prompt)
+        self.assertIn("без майонеза", prompt)
+        self.assertEqual(second["ingredients"], list(photo.ingredients))
+        self.assertEqual(second["revisions"], ["без майонеза", "и без сыра"])
+
+    def test_revision_and_cancellation_keep_next_food(self):
+        self.recognize.return_value = replace(apple(), additional=(apple(200),))
+        first = self.turn(self.meal)["pending_action"]
+        with patch("app.tools.revise_meal", return_value=(apple(50), False)):
+            updated = self.turn(step("revise_meal", description="без кожуры"))["pending_action"]
+        self.assertNotEqual(first["draft_id"], updated["draft_id"])
+        self.assertEqual(updated["payload"]["mass_g"], 100)
+        cancel_pending_action("u", db_path=self.db)
+        self.assertEqual(self.pending()["payload"]["mass_g"], 200)
+        confirm_pending_action("u", db_path=self.db)
+        self.assertEqual([x["mass_g"] for x in get_history("u", db_path=self.db)], [200])
+
+    def test_saved_entry_changes_require_confirmation(self):
+        key = save_prediction("u", apple().prediction, db_path=self.db)
+        edit = step("change_entry", kind="meal", entry_id=key, action="edit", amount=150)
+        self.turn(edit)
+        self.assertEqual(get_history("u", db_path=self.db)[0]["mass_g"], 100)
+        confirm_pending_action("u", db_path=self.db)
+        self.assertEqual(get_history("u", db_path=self.db)[0]["calories_kcal"], 78)
+        delete = step("change_entry", kind="meal", entry_id=key, action="delete")
+        self.turn(delete)
+        cancel_pending_action("u", db_path=self.db)
+        self.assertEqual(len(get_history("u", db_path=self.db)), 1)
+        self.turn(delete)
+        confirm_pending_action("u", db_path=self.db)
+        self.assertEqual(get_history("u", db_path=self.db), [])
 
     def test_failed_final_message_rolls_back_draft_and_user_message(self):
         def fail_second_write(*args, **kwargs):
@@ -112,12 +201,12 @@ class DraftTests(TestCase):
     def test_custom_workout_is_estimated_once_before_confirmation(self, estimate):
         save_profile("u", self.profile, db_path=self.db)
         result = self.turn(step("draft_workout", description="Бадминтон", duration_min=40))
-        self.assertIn("240 ккал", result["reply"])
+        self.assertIn("187 ккал", result["reply"])
         self.assertEqual(get_workouts("u", db_path=self.db), [])
         confirm_pending_action("u", db_path=self.db)
         saved = get_workouts("u", db_path=self.db)[0]
         self.assertEqual(saved["activity_name"], "Бадминтон")
-        self.assertEqual(saved["estimated_kcal"], 240)
+        self.assertEqual(saved["estimated_kcal"], 186.7)
         estimate.assert_called_once()
 
     def test_parallel_confirmations_save_once(self):
@@ -147,22 +236,21 @@ class DraftTests(TestCase):
         self.assertIsNone(get_profile("u", db_path=self.db))
         self.assertEqual(self.pending(), draft)
 
-    def test_mass_followup_invalidates_old_buttons_and_reuses_recognition(self):
-        self.recognize.return_value = apple(None)
-        first = self.turn(self.meal)
-        self.assertIn("массу", first["reply"])
-        old_id = first["pending_action"]["draft_id"]
-        with self.assertRaises(ValueError):
-            confirm_pending_action("u", draft_id=old_id, db_path=self.db)
-        updated = self.turn(step("update_meal_mass", grams=150))["pending_action"]
+    @patch("app.agent.request_agent_step", side_effect=AssertionError("unexpected API call"))
+    def test_mass_only_reply_is_local_and_preserves_queue(self, _model):
+        self.recognize.return_value = replace(apple(None), additional=(apple(200),))
+        first = self.turn(self.meal)["pending_action"]
+        invalid = chat_turn("u", "0 г", db_path=self.db)
+        self.assertEqual(invalid["pending_action"], first)
+        for text in ("150 г", "0,15 кг", "150граммов"):
+            result = chat_turn("u", text, db_path=self.db)
+            updated = result["pending_action"]
+            self.assertEqual(updated["payload"]["calories_kcal"], 78)
+            self.assertEqual(updated["queue"], first["queue"])
+            self.assertNotEqual(updated["draft_id"], first["draft_id"])
         self.recognize.assert_called_once()
-        self.assertEqual(updated["payload"]["calories_kcal"], 78)
-        for finish in (confirm_pending_action, cancel_pending_action):
-            with self.assertRaises(ValueError):
-                finish("u", draft_id=old_id, db_path=self.db)
-        self.assertEqual(self.pending(), updated)
-        confirm_pending_action("u", draft_id=updated["draft_id"], db_path=self.db)
-        self.assertEqual(get_history("u", db_path=self.db)[0]["mass_g"], 150)
+        confirm_pending_action("u", db_path=self.db)
+        self.assertEqual(self.pending()["payload"]["mass_g"], 200)
 
     def test_mass_edits_recalculate_and_respect_explicit_corrections(self):
         self.turn(self.meal)
@@ -172,11 +260,6 @@ class DraftTests(TestCase):
         self.assertEqual(entry["protein_g"], 0.6)
         self.assertEqual(entry["fat_g"], 1)
 
-    def test_legacy_meal_can_be_rescaled(self):
-        set_pending_action("u", {"kind": "meal", "payload": apple().prediction}, db_path=self.db)
-        confirm_pending_action("u", edits={"mass_g": 150}, db_path=self.db)
-        self.assertEqual(get_history("u", db_path=self.db)[0]["calories_kcal"], 78)
-
     def test_new_draft_during_model_call_wins(self):
         def respond(_):
             set_pending_action("u", {"kind": "meal", "payload": apple().prediction}, db_path=self.db)
@@ -185,6 +268,56 @@ class DraftTests(TestCase):
         with self.assertRaises(ValueError):
             chat_turn("u", "Мой баланс", respond=respond, db_path=self.db)
         self.assertEqual(self.pending()["payload"], apple().prediction)
+
+    def test_add_exclusion_keeps_existing_restrictions_and_targets(self):
+        save_profile("u", self.profile, db_path=self.db)
+        save_plan("u", "targets", {"daily_targets": daily_targets(self.profile)}, db_path=self.db)
+        plans = get_plans("u", db_path=self.db)
+        self.turn(step("update_food_preferences", add_exclusions="рыба"))
+        self.assertEqual(get_profile("u", db_path=self.db), self.profile)
+        confirm_pending_action("u", db_path=self.db)
+        self.assertEqual(get_profile("u", db_path=self.db), replace(self.profile, food_exclusions="молоко, рыба"))
+        self.assertEqual(get_plans("u", db_path=self.db), plans)
+
+    def test_invented_questionnaire_cannot_replace_profile_with_new_exclusions(self):
+        save_profile("u", self.profile, db_path=self.db)
+        invented = replace(self.profile, weight_kg=95, food_exclusions="рыба")
+        result = self.turn(step("calculate_targets", **asdict(invented)))
+        self.assertFalse(result["tool_calls"][0]["ok"])
+        self.assertIsNone(self.pending())
+        self.assertEqual(get_profile("u", db_path=self.db), self.profile)
+
+    def test_changed_preferences_reject_stale_confirmation(self):
+        save_profile("u", self.profile, db_path=self.db)
+        self.turn(step("update_food_preferences", clear_exclusions=True))
+        updated = replace(self.profile, food_exclusions="арахис")
+        save_profile("u", updated, db_path=self.db)
+        with self.assertRaisesRegex(ValueError, "Настройки изменились"):
+            confirm_pending_action("u", db_path=self.db)
+        self.assertEqual(get_profile("u", db_path=self.db), updated)
+
+    @patch("app.agent.request_agent_step", side_effect=AssertionError("unexpected API call"))
+    def test_local_duration_keeps_next_dish_and_rejects_stale_confirmation(self, _model):
+        save_profile("u", self.profile, db_path=self.db)
+        self.turn({"tool_calls": self.walk["tool_calls"] + self.meal["tool_calls"]})
+        first = self.pending()
+        invalid = chat_turn("u", "601 мин", db_path=self.db)
+        self.assertEqual(invalid["pending_action"], first)
+        chat_turn("u", "15 минут", db_path=self.db)
+        with self.assertRaises(ValueError):
+            confirm_pending_action("u", draft_id=first["draft_id"], db_path=self.db)
+        confirm_pending_action("u", db_path=self.db)
+        workout, = get_workouts("u", db_path=self.db)
+        self.assertEqual(workout["estimated_kcal"], first["payload"]["estimated_kcal"] / 2)
+        self.assertEqual(self.pending()["kind"], "meal")
+
+    def test_rejected_menu_does_not_get_announced_as_ready(self):
+        save_plan("u", "targets", {"daily_targets": daily_targets(self.profile)}, db_path=self.db)
+        with patch("app.tools.plan_week_from_targets", side_effect=RuntimeError("Некорректный ID блюда.")):
+            result = self.turn(step("draft_week_plan"), step("get_user_state"), {"content": "Меню готово!"})
+        self.assertIn("Черновик меню не создан", result["reply"])
+        self.assertIn("Некорректный ID", result["reply"])
+        self.assertIsNone(self.pending())
 
     def test_week_adds_exclusions_without_editing_profile(self):
         profile = replace(self.profile, food_preferences="гречка")

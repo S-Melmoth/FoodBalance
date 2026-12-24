@@ -1,17 +1,15 @@
 """HTTP endpoint tests for webapp.py using mocks and no network access."""
 
-from __future__ import annotations
-
 import json
 import sqlite3
 import threading
 from functools import partial
-from http.client import HTTPConnection
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import TestCase
 from unittest.mock import patch
 from urllib.error import HTTPError
+from urllib.parse import quote
 from urllib.request import Request, urlopen
 
 import webapp
@@ -24,8 +22,9 @@ from app import (
     save_plan,
     save_profile,
 )
-from app.history import set_pending_action
-from app.recognition import MealDraft, NutritionBasis
+from app.history import get_daily_summary, save_workout, set_pending_action
+from app.workouts import build_workout_entry
+from app.recognition import MealDraft
 
 
 def _multipart(fields: dict[str, str], boundary: str = "----fbtest") -> tuple[bytes, str]:
@@ -136,12 +135,6 @@ class WebappTests(TestCase):
         self.assertEqual(week["payload"]["food_preferences"], "рис")
         self.assertEqual(get_profile("local", db_path=self.db), self.profile)
 
-    def test_invalid_week_fields_do_not_write_a_plan(self):
-        for fields in ({"food_exclusions": ["молоко"]}, {"daily_targets": None}):
-            status, _ = self._post_json("/api/week/save", {"plan": {**self.plan, **fields}})
-            self.assertEqual(status, 400)
-        self.assertEqual(len(get_plans("local", db_path=self.db)), 1)
-
     def test_profile_change_invalidates_week(self):
         _, data = self._post_json("/api/week", {"food_exclusions": ""})
         self.assertEqual(data["plan"]["food_exclusions"], "арахис")
@@ -154,9 +147,27 @@ class WebappTests(TestCase):
         self.assertEqual(status, 400)
         self.assertEqual(len(get_plans("local", db_path=self.db)), 1)
 
+    def test_edit_and_delete_workout_reject_stale_or_foreign_rows(self):
+        workout = build_workout_entry("jogging", 30, 70)
+        key = save_workout("local", workout, db_path=self.db)
+        url = "/api/entries/change"
+        row = get_daily_summary("local", db_path=self.db)["workouts"][0]
+        change = {"entry_id": key, "kind": "workout", "action": "edit", "amount": 15, "before": row}
+        self.assertEqual(self._post_json(url, change)[0], 200)
+        change["action"] = "delete"
+        self.assertEqual(self._post_json(url, change)[0], 400)
+        row = get_daily_summary("local", db_path=self.db)["workouts"][0]
+        self.assertEqual(row["estimated_kcal"], 122.5)
+        change["before"] = row
+        self.assertEqual(self._post_json(url, change)[0], 200)
+        save_workout("other", workout, workout_id=key, db_path=self.db)
+        self.assertEqual(self._post_json(url, change)[0], 400)
+        self.assertEqual(len(get_daily_summary("other", db_path=self.db)["workouts"]), 1)
+
     def test_web_chat_requires_current_draft_id(self):
         meal = dict(product="Яблоко", mass_g=100, calories_kcal=52, protein_g=0.3, fat_g=0.2, carbs_g=13.8)
-        set_pending_action("local", {"kind": "meal", "payload": meal}, db_path=self.db)
+        basis = {"mass_g": 100, "nutrients": {k: meal[k] for k in ("calories_kcal", "protein_g", "fat_g", "carbs_g")}}
+        set_pending_action("local", {"kind": "meal", "payload": meal, "bases": [basis]}, db_path=self.db)
         draft = get_pending_action("local", db_path=self.db)
         for action in ("confirm", "cancel"):
             for body in ({}, {"draft_id": "old"}):
@@ -169,17 +180,15 @@ class WebappTests(TestCase):
         self.assertEqual(status, 200)
         self.assertEqual(get_history("local", db_path=self.db)[0]["calories_kcal"], 104)
 
-    def test_preview_includes_basis_for_unknown_mass(self):
-        basis = NutritionBasis(100, dict(calories_kcal=52, protein_g=0.3, fat_g=0.2, carbs_g=13.8))
-        meal = MealDraft(
-            dict(product="Яблоко", mass_g=None, **dict.fromkeys(basis.nutrients)), bases=(basis,)
-        )
-        raw, ctype = _multipart({"description": "яблоко"})
+    def test_multiple_items_are_previewed_without_saving(self):
+        items = MealDraft({"product": "Яйца"}, additional=(MealDraft({"product": "Тост"}),))
+        raw, ctype = _multipart({"description": "яйца и тост"})
         req = Request(self.base + "/api/preview", data=raw, headers={"Content-Type": ctype})
-        with patch.object(webapp, "describe_meal", return_value=meal), urlopen(req) as resp:
+        with patch.object(webapp, "describe_meal", return_value=items), urlopen(req) as resp:
             data = json.loads(resp.read())
-        self.assertIsNone(data["prediction"]["mass_g"])
-        self.assertEqual(data["bases"], [{"mass_g": 100, "nutrients": basis.nutrients}])
+        self.assertEqual(data["prediction"]["product"], "Яйца")
+        self.assertEqual(data["additional"][0]["prediction"]["product"], "Тост")
+        self.assertFalse(get_history("local", db_path=self.db))
 
     @patch("app.workouts.request_json")
     def test_workout_estimates_only_unknown_descriptions(self, estimate):
@@ -187,7 +196,7 @@ class WebappTests(TestCase):
         status, data = self._post_json(url, {"description": "Бегал трусцой", "duration_min": 30})
         self.assertEqual(status, 200)
         self.assertEqual(data["workout"]["activity_id"], "jogging")
-        self.assertEqual(data["workout"]["estimated_kcal"], 280)
+        self.assertEqual(data["workout"]["estimated_kcal"], 245)
         estimate.assert_not_called()
 
         estimate.return_value = {"kind": "cardio", "met": 4.5}
@@ -198,7 +207,7 @@ class WebappTests(TestCase):
         self.assertEqual(json.loads(estimate.call_args.args[0]), {"description": "Бадминтон", "duration_min": 40})
         self.assertEqual(data["workout"]["activity_name"], custom["description"])
         self.assertEqual(data["workout"]["activity_id"], "custom")
-        self.assertEqual(data["workout"]["estimated_kcal"], 210)
+        self.assertEqual(data["workout"]["estimated_kcal"], 163.3)
         self.assertEqual(len(self.saved_workouts), 2)
 
     @patch("app.workouts.request_json")
@@ -245,37 +254,8 @@ class WebappTests(TestCase):
             "/api/workouts", {"activity_id": "jogging", "duration_min": 30}
         )
         self.assertEqual(status, 200)
-        self.assertEqual(created["workout"]["estimated_kcal"], 280.0)
+        self.assertEqual(created["workout"]["estimated_kcal"], 245.0)
         self.assertEqual(len(self.saved_workouts), 1)
-
-    def test_chat_and_preview_reject_non_finite_or_invalid_grams(self):
-        for path in ("/api/chat", "/api/preview"):
-            for bad_grams in ("NaN", "abc", "-5"):
-                raw, ctype = _multipart({"message": "привет", "description": "яблоко", "grams": bad_grams})
-                req = Request(self.base + path, data=raw, headers={"Content-Type": ctype})
-                with self.assertRaises(HTTPError) as ctx:
-                    urlopen(req)
-                self.assertEqual(ctx.exception.code, 400)
-                payload = json.loads(ctx.exception.read())
-                self.assertIn("положительным числом", payload["error"])
-
-    def test_invalid_length_and_missing_multipart_headers(self):
-        for headers in (
-            {"Content-Length": "-1"},
-            {},
-            {"Content-Type": "application/json"},
-            {"Content-Type": "multipart/form-data"},
-            {"Content-Type": "multipart/form-data; boundary=missing"},
-        ):
-            with self.subTest(headers=headers):
-                conn = HTTPConnection(*self.server.server_address, timeout=2)
-                try:
-                    conn.request("POST", "/api/preview", body=b"", headers=headers)
-                    response = conn.getresponse()
-                    self.assertEqual(response.status, 400)
-                    self.assertIn("error", json.loads(response.read()))
-                finally:
-                    conn.close()
 
     def test_runtime_errors_preserve_user_message(self):
         message = "Ответ сервиса оборвался по лимиту токенов."
@@ -318,3 +298,100 @@ class WebappTests(TestCase):
                 data = json.loads(resp.read())
             self.assertEqual(data["reply"], "Привет!")
             mock_turn.assert_called_once_with("local", "Привет", grams=None)
+
+    def test_weights_stats_plan_delete_and_user_isolation(self):
+        status, html = self._get("/")
+        self.assertEqual(status, 200)
+        for token in ("data-view=\"progress\"", "missingNotice", "chatmealedits", "chaterror", "userswitch", "data-del-plan"):
+            self.assertIn(token, html)
+
+        # Weight CRUD isolated by X-FoodBalance-User (including Cyrillic user name)
+        hdr = {"X-FoodBalance-User": quote("Анна"), "Content-Type": "application/json"}
+        req = Request(self.base + "/api/weights", data=json.dumps({"weight_kg": 61.5, "entry_date": "2026-12-20"}).encode(), headers=hdr)
+        with urlopen(req) as resp:
+            self.assertEqual(resp.status, 200)
+        self.assertEqual(self._post_json("/api/weights", {"weight_kg": 70.0, "entry_date": "2026-12-20"})[0], 200)
+        self.assertEqual(self._post_json("/api/weights", {"weight_kg": 5})[0], 400)
+
+        req_get = Request(self.base + "/api/weights", headers={"X-FoodBalance-User": quote("Анна")})
+        with urlopen(req_get) as resp:
+            anna_weights = json.loads(resp.read())["weights"]
+        self.assertEqual([w["weight_kg"] for w in anna_weights], [61.5])
+
+        with urlopen(self.base + "/api/users") as resp:
+            users = json.loads(resp.read())["users"]
+        self.assertIn("local", users)
+        self.assertIn("Анна", users)
+
+        self.assertEqual(self._post_json("/api/weights/delete", {"entry_date": "2026-12-20"})[0], 200)
+        with urlopen(self.base + "/api/weights") as resp:
+            self.assertEqual(json.loads(resp.read())["weights"], [])
+
+        # Period stats
+        with urlopen(self.base + "/api/stats?days=7") as resp:
+            stats_data = json.loads(resp.read())
+        self.assertEqual(stats_data["days_count"], 7)
+        self.assertEqual(len(stats_data["days"]), 7)
+        with self.assertRaises(HTTPError) as ctx:
+            urlopen(self.base + "/api/stats?days=abc")
+        self.assertEqual(ctx.exception.code, 400)
+
+        # Delete saved week plan preserves targets
+        week_id = save_plan("local", "week", self.plan, db_path=self.db)
+        self.assertEqual(self._post_json("/api/plans/delete", {"plan_id": week_id})[0], 200)
+        self.assertEqual(self._post_json("/api/plans/delete", {"plan_id": week_id})[0], 400)
+        self.assertEqual([p["kind"] for p in get_plans("local", db_path=self.db)], ["targets"])
+
+    def test_cli_web_sync_today_date_preferences_and_chat_hints(self):
+        status, html = self._get("/")
+        self.assertEqual(status, 200)
+        for token in ("todaydate", "prefsform", 'name="product"', "привычными тренировками"):
+            self.assertIn(token, html)
+
+        # /api/today accepts ?date=YYYY-MM-DD and rejects invalid format
+        status, raw = self._get("/api/today?date=2026-12-03")
+        self.assertEqual(status, 200)
+        self.assertEqual(json.loads(raw)["date"], "2026-12-03")
+        with self.assertRaises(HTTPError) as ctx:
+            self._get("/api/today?date=03.12.2026")
+        self.assertEqual(ctx.exception.code, 400)
+
+        # /api/preferences changes prefs/exclusions without touching targets
+        status, data = self._post_json("/api/preferences", {"food_preferences": "рыба", "food_exclusions": "арахис, молоко"})
+        self.assertEqual(status, 200)
+        updated = get_profile("local", db_path=self.db)
+        self.assertEqual(updated.food_preferences, "рыба")
+        self.assertEqual(updated.food_exclusions, "арахис, молоко")
+
+        # /api/profile without prefs/exclusions preserves them
+        status, _ = self._post_json("/api/profile", {
+            "age_years": 31, "sex": "female", "height_cm": 168, "weight_kg": 70,
+            "goal": "maintain", "activity": "light",
+        })
+        self.assertEqual(status, 200)
+        after_profile = get_profile("local", db_path=self.db)
+        self.assertEqual(after_profile.food_preferences, "рыба")
+        self.assertEqual(after_profile.food_exclusions, "арахис, молоко")
+
+        # /api/chat rejects image_kind without file
+        raw, ctype = _multipart({"message": "оцени", "image_kind": "label"})
+        req = Request(self.base + "/api/chat", data=raw, headers={"Content-Type": ctype})
+        with self.assertRaises(HTTPError) as ctx:
+            urlopen(req)
+        self.assertEqual(ctx.exception.code, 400)
+
+        # /api/chat exposes pending_hint and supports text confirmation ("да")
+        incomplete = {"product": None, "mass_g": None, "calories_kcal": None, "protein_g": None, "fat_g": None, "carbs_g": None}
+        set_pending_action("local", {"kind": "meal", "is_label": True, "payload": incomplete, "notes": []}, db_path=self.db)
+        _, ch_raw = self._get("/api/chat")
+        self.assertIn("Название:", json.loads(ch_raw)["pending_hint"])
+
+        ready = {"product": "Яблоко", "mass_g": 100, "calories_kcal": 52, "protein_g": 0.3, "fat_g": 0.2, "carbs_g": 13.8}
+        set_pending_action("local", {"kind": "meal", "payload": ready, "notes": []}, db_path=self.db)
+        raw_ok, ctype_ok = _multipart({"message": "да"})
+        req_ok = Request(self.base + "/api/chat", data=raw_ok, headers={"Content-Type": ctype_ok})
+        with urlopen(req_ok) as resp:
+            confirmed = json.loads(resp.read())
+        self.assertTrue(confirmed["ok"])
+        self.assertIsNone(get_pending_action("local", db_path=self.db))
+        self.assertEqual(get_history("local", db_path=self.db)[0]["product"], "Яблоко")

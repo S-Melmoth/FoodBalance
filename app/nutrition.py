@@ -1,17 +1,37 @@
 """Questionnaire and daily nutrition target calculations."""
 
-from dataclasses import dataclass
 import math
-from typing import Literal
+from dataclasses import dataclass
+from typing import Final, Literal, TypeGuard
 
 
-NUTRIENTS = ("calories_kcal", "protein_g", "fat_g", "carbs_g")
+NUTRIENTS: Final = ("calories_kcal", "protein_g", "fat_g", "carbs_g")
 ACTIVITY_FACTORS = {"low": 1.2, "light": 1.375, "moderate": 1.55, "high": 1.725}
 GOAL_OFFSETS = {"lose": -250, "maintain": 0, "gain": 250}
 MIN_DAILY_CALORIES = 1000
 Sex = Literal["female", "male"]
 Goal = Literal["lose", "maintain", "gain"]
 Activity = Literal["low", "light", "moderate", "high"]
+
+
+def is_finite_number(value: object) -> TypeGuard[int | float]:
+    return (type(value) is int or type(value) is float) and math.isfinite(value)
+
+
+def validate_macro_consistency(nutrients: dict[str, float | None], *, label: str = "на 100 г") -> None:
+    """Reject physically impossible macros without failing alcohol or high-fiber foods."""
+    protein = nutrients.get("protein_g")
+    fat = nutrients.get("fat_g")
+    carbs = nutrients.get("carbs_g")
+    calories = nutrients.get("calories_kcal")
+    if protein is not None and fat is not None and carbs is not None:
+        if protein + fat + carbs > 105:
+            raise ValueError(f"Сумма БЖУ {label} превышает 100 г.")
+        if calories is not None:
+            # 2 kcal/g for carbs allows fiber/polyols; alcohol can exceed 4/9/4 so no upper reject.
+            min_expected = 4 * protein + 9 * fat + 2 * carbs
+            if calories + 35.0 < min_expected:
+                raise ValueError(f"Калорийность {label} не согласуется с БЖУ.")
 
 
 @dataclass(frozen=True)
@@ -33,7 +53,7 @@ def daily_targets(answers: Questionnaire) -> dict[str, int]:
     if type(answers.age_years) is not int or not 18 <= answers.age_years <= 78:
         raise ValueError("Для этого расчета укажи возраст от 18 до 78 лет.")
     for label, value in (("Рост", answers.height_cm), ("Вес", answers.weight_kg)):
-        if type(value) not in (float, int) or not math.isfinite(value) or value <= 0:
+        if not is_finite_number(value) or value <= 0:
             raise ValueError(f"{label} должен быть положительным числом.")
     if answers.sex not in ("female", "male"):
         raise ValueError("Для расчета выбери female или male.")

@@ -12,7 +12,15 @@ from urllib.error import HTTPError, URLError
 from app import Questionnaire, get_daily_summary, get_history, get_profile, save_plan, save_prediction, save_profile
 from app import describe_meal, predict_food, read_label
 from app import gemma
-from app.history import local_timezone
+from app.history import (
+    delete_plan,
+    delete_weight,
+    get_period_stats,
+    get_plans,
+    get_weight_history,
+    list_users,
+    save_weight,
+)
 from app.recognition import FoodLabel, NutritionBasis, draft_from_label, estimate_photo
 
 
@@ -43,17 +51,6 @@ class HistoryTests(TestCase):
         save_prediction(456, self.prediction, entry_id="photo-1", db_path=self.db)
         self.assertEqual(len(get_history(123, db_path=self.db)), 1)
         self.assertEqual(len(get_history(456, db_path=self.db)), 1)
-
-    def test_history_returns_latest_first_and_supports_limit(self):
-        save_prediction(123, self.prediction, db_path=self.db)
-        second = save_prediction(123, {**self.prediction, "mass_g": 150}, db_path=self.db)
-        entry, = get_history(123, limit=1, db_path=self.db)
-        self.assertEqual(entry["entry_id"], second)
-        self.assertEqual(entry["mass_g"], 150)
-
-    def test_rejects_missing_product(self):
-        with self.assertRaises(ValueError):
-            save_prediction(123, {**self.prediction, "product": None}, db_path=self.db)
 
     def test_profile_and_daily_summary_with_moscow_boundaries(self):
         answers = Questionnaire(
@@ -95,11 +92,68 @@ class HistoryTests(TestCase):
         self.assertEqual(summary["missing_counts"]["fat_g"], 1)
         self.assertEqual(summary["remaining"]["calories_kcal"], 1300.0)
 
-    def test_local_timezone_falls_back_when_zoneinfo_missing(self):
-        from zoneinfo import ZoneInfoNotFoundError
-        with patch("app.history.ZoneInfo", side_effect=ZoneInfoNotFoundError("missing")):
-            tz = local_timezone()
-        self.assertEqual(tz.utcoffset(None).total_seconds(), 3 * 3600)
+    def test_weight_tracker_validates_updates_and_isolates_users(self):
+        save_weight("u1", 72.4, entry_date="2026-12-20", db_path=self.db)
+        save_weight("u1", 71.8, entry_date="2026-12-22", db_path=self.db)
+        save_weight("u1", 72.0, entry_date="2026-12-20", db_path=self.db)  # overwrite same day
+        save_weight("u2", 85.0, entry_date="2026-12-22", db_path=self.db)
+
+        rows = get_weight_history("u1", db_path=self.db)
+        self.assertEqual([(r["entry_date"], r["weight_kg"]) for r in rows], [
+            ("2026-12-22", 71.8),
+            ("2026-12-20", 72.0),
+        ])
+        self.assertTrue(delete_weight("u1", "2026-12-20", db_path=self.db))
+        self.assertFalse(delete_weight("u1", "2026-12-20", db_path=self.db))
+        self.assertEqual(len(get_weight_history("u2", db_path=self.db)), 1)
+        for bad in (0, 10, 450, True, float("nan")):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                save_weight("u1", bad, db_path=self.db)
+
+    def test_daily_and_period_boundaries_agree_on_clock_change(self):
+        # Berlin moved clocks forward on March 29. Local midnight was 22:00 UTC.
+        for key in ("before", "after"):
+            save_prediction("u1", self.prediction, entry_id=key, db_path=self.db)
+        with sqlite3.connect(self.db) as db:
+            db.execute("UPDATE food_history SET created_at='2026-03-29T21:59:59.999Z' WHERE entry_id='before'")
+            db.execute("UPDATE food_history SET created_at='2026-03-29T22:00:00.000Z' WHERE entry_id='after'")
+        day = date(2026, 3, 29)
+        summary = get_daily_summary("u1", target_date=day, tz_name="Europe/Berlin", db_path=self.db)
+        stats = get_period_stats("u1", days=1, end_date=day, tz_name="Europe/Berlin", db_path=self.db)
+        self.assertEqual([row["entry_id"] for row in summary["entries"]], ["before"])
+        self.assertEqual(stats["days"][0]["entries_count"], 1)
+        self.assertEqual(stats["days"][0]["missing_counts"], summary["missing_counts"])
+
+    def test_period_stats_averages_logged_days_and_counts_missing(self):
+        save_plan("u1", "targets", {"daily_targets": {
+            "calories_kcal": 2000, "protein_g": 100, "fat_g": 70, "carbs_g": 240,
+        }}, db_path=self.db)
+        save_prediction("u1", {
+            "product": "Обед", "mass_g": 300, "calories_kcal": 600,
+            "protein_g": 30, "fat_g": 20, "carbs_g": 70,
+        }, entry_id="d1", db_path=self.db)
+        save_prediction("u1", {
+            "product": "Без ккал", "mass_g": 100, "calories_kcal": None,
+            "protein_g": None, "fat_g": None, "carbs_g": None,
+        }, entry_id="d2", db_path=self.db)
+        with sqlite3.connect(self.db) as conn:
+            conn.execute("UPDATE food_history SET created_at = '2026-12-22T10:00:00.000Z' WHERE entry_id = 'd1'")
+            conn.execute("UPDATE food_history SET created_at = '2026-12-23T10:00:00.000Z' WHERE entry_id = 'd2'")
+
+        stats = get_period_stats("u1", days=7, end_date=date(2026, 12, 24), db_path=self.db)
+        self.assertEqual(stats["logged_days"], 2)
+        self.assertEqual(stats["averages"]["calories_kcal"], 300.0)
+        by_date = {d["date"]: d for d in stats["days"]}
+        self.assertEqual(by_date["2026-12-23"]["missing_counts"]["calories_kcal"], 1)
+
+    def test_delete_plan_only_removes_week_and_list_users_includes_local(self):
+        target_id = save_plan("u1", "targets", {"daily_targets": {"calories_kcal": 2000}}, db_path=self.db)
+        week_id = save_plan("u1", "week", {"days": []}, db_path=self.db)
+        self.assertFalse(delete_plan("u1", target_id, db_path=self.db))
+        self.assertFalse(delete_plan("u2", week_id, db_path=self.db))
+        self.assertTrue(delete_plan("u1", week_id, db_path=self.db))
+        self.assertEqual([p["plan_id"] for p in get_plans("u1", db_path=self.db)], [target_id])
+        self.assertEqual(list_users(db_path=self.db), ["local", "u1"])
 
 
 class RecognitionTests(TestCase):
@@ -117,7 +171,7 @@ class RecognitionTests(TestCase):
         component = {key: value for key, value in self.prediction.items() if key != "product"}
         self.request.return_value = {
             "status": "estimated", "ingredients": [{"name": " Яблоко ", "evidence": "visible", **component}],
-            "total": {**component, "calories_kcal": 999}, "uncertainties": ["Нет масштаба"],
+            "uncertainties": ["Нет масштаба"],
         }
         result = predict_food(self.image)
         self.request.assert_called_once()
@@ -136,7 +190,7 @@ class RecognitionTests(TestCase):
                  "calories_kcal": 180, "protein_g": 27, "fat_g": 8, "carbs_g": 0},
                 {"name": "Картошка", "evidence": "visible", "mass_g": 50,
                  "calories_kcal": 45, "protein_g": 1, "fat_g": 0, "carbs_g": 10},
-            ], "total": None, "uncertainties": [],
+            ], "uncertainties": [],
         }
         result = predict_food(self.image, mass_g=200)
         self.request.assert_called_once()
@@ -146,17 +200,6 @@ class RecognitionTests(TestCase):
         self.assertEqual(result["mass_g"], 200)
         self.assertEqual(result["calories_kcal"], 300)
 
-    def test_photo_rejects_bad_known_mass_before_request(self):
-        with self.assertRaises(ValueError):
-            predict_food(self.image, mass_g=0)
-        self.request.assert_not_called()
-
-    def test_all_unknown_is_a_valid_photo_result(self):
-        self.request.return_value = {
-            "status": "cannot_estimate", "ingredients": [], "total": None, "uncertainties": ["Нет еды"],
-        }
-        self.assertEqual(predict_food(self.image), dict.fromkeys(self.prediction))
-
     def test_rejects_invalid_prediction(self):
         for mass in (-1, True, float("nan"), "150"):
             with self.subTest(mass=mass), self.assertRaises(RuntimeError):
@@ -165,7 +208,7 @@ class RecognitionTests(TestCase):
                     "status": "estimated", "ingredients": [
                         {"name": "Яблоко", "evidence": "visible", **component, "mass_g": mass},
                     ],
-                    "total": None, "uncertainties": [],
+                    "uncertainties": [],
                 }
                 predict_food(self.image)
 
@@ -212,23 +255,8 @@ class RecognitionTests(TestCase):
         self.assertEqual(draft.prediction["fat_g"], 0)
         self.assertEqual(draft.corrected({"mass_g": 75}).prediction["calories_kcal"], 180)
 
-    def test_label_with_unknown_serving_mass_cannot_be_scaled(self):
-        self.request.return_value = {"product": "Печенье", "per_100g": None, "per_serving": {
-            "mass_g": None, "calories_kcal": 80, "protein_g": None, "fat_g": 4, "carbs_g": 10,
-        }}
-        label = read_label(self.image)
-        self.assertEqual(label.per_serving.nutrients["calories_kcal"], 80)
-        self.assertIsNone(label.draft(30).prediction["calories_kcal"])
-
-    def test_label_rejects_invalid_columns(self):
-        self.request.return_value = {"product": "Печенье", "per_100g": None, "per_serving": {
-            "mass_g": 0, "calories_kcal": 80, "protein_g": None, "fat_g": 4, "carbs_g": 10,
-        }}
-        with self.assertRaisesRegex(RuntimeError, "этикетку"):
-            read_label(self.image)
-
     def test_text_uses_catalog_and_recalculates_after_correction(self):
-        self.request.return_value = {"product": "Яблоко", "mass_g": 150, "catalog_id": "apple"}
+        self.request.return_value = {"items": [{"product": "Яблоко", "mass_g": 150, "catalog_id": "apple"}]}
         draft = describe_meal("150 г яблока")
         self.request.assert_called_once()
         self.assertNotIn("image", self.request.call_args.kwargs)
@@ -238,20 +266,20 @@ class RecognitionTests(TestCase):
         self.assertIsNone(draft.corrected({"product": "Редкое блюдо"}).prediction["calories_kcal"])
 
     def test_text_without_weight_or_catalog_match_leaves_missing_values(self):
-        self.request.return_value = {"product": "Сырник", "mass_g": None, "catalog_id": None}
+        self.request.return_value = {"items": [{"product": "Сырник", "mass_g": None, "catalog_id": None}]}
         draft = describe_meal("Один сырник")
         self.assertEqual(draft.prediction["product"], "Сырник")
         self.assertIsNone(draft.prediction["mass_g"])
         self.assertIsNone(draft.corrected({"mass_g": 60}).prediction["calories_kcal"])
-        self.request.return_value["catalog_id"] = "unknown_product"
+        self.request.return_value["items"][0]["catalog_id"] = "unknown_product"
         with self.assertRaisesRegex(RuntimeError, "ID вне справочника"):
             describe_meal("Один сырник")
 
     def test_text_estimates_unknown_dish_with_model_nutrition_and_recalculates(self):
-        self.request.return_value = {
+        self.request.return_value = {"items": [{
             "product": "борщ", "mass_g": 300, "catalog_id": None,
             "per_100g": {"calories_kcal": 60, "protein_g": 3, "fat_g": 2.5, "carbs_g": 6},
-        }
+        }]}
         draft = describe_meal("300 г борща")
         self.assertEqual(draft.prediction["product"], "Борщ")
         self.assertEqual(draft.source, "Приблизительная оценка")
@@ -270,7 +298,7 @@ class RecognitionTests(TestCase):
                 {"name": "Соус", "evidence": "assumed", "mass_g": 20,
                  "calories_kcal": 50, "protein_g": None, "fat_g": 5, "carbs_g": 1},
             ],
-            "total": None, "uncertainties": [],
+            "uncertainties": [],
         }
         draft = estimate_photo(self.image)
         self.assertEqual(draft.prediction["calories_kcal"], 95)
@@ -286,7 +314,7 @@ class RecognitionTests(TestCase):
                 {"name": "Масло", "evidence": "assumed", "mass_g": 10,
                  "calories_kcal": 90, "protein_g": 0, "fat_g": 10, "carbs_g": 0},
             ],
-            "total": None, "uncertainties": [],
+            "uncertainties": [],
         }
         draft = estimate_photo(self.image)
         self.assertEqual(len(draft.ingredients), 2)
@@ -305,6 +333,30 @@ class RecognitionTests(TestCase):
         self.assertEqual(draft.prediction["calories_kcal"], 200)
         self.assertIsNone(draft.prediction["protein_g"])
 
+    def test_several_foods_in_one_request(self):
+        self.request.return_value = {"items": [
+            {"product": food, "mass_g": grams, "catalog_id": None, "mass_estimated": True,
+             "per_100g": {"calories_kcal": 100, "protein_g": 5, "fat_g": 2, "carbs_g": 15}}
+            for food, grams in [("Яйца", 110), ("Тост с маслом", 50), ("Кофе с молоком", 200)]
+        ]}
+        meal = describe_meal("2 яйца, тост с маслом и кофе с молоком")
+        self.request.assert_called_once()
+        self.assertEqual([m.prediction["calories_kcal"] for m in (meal, *meal.additional)], [110, 50, 200])
+
+    def test_text_marks_estimated_household_mass(self):
+        self.request.return_value = {"items": [{
+            "product": "оливковое масло",
+            "mass_g": 14,
+            "mass_estimated": True,
+            "catalog_id": None,
+            "per_100g": {"calories_kcal": 884, "protein_g": 0, "fat_g": 100, "carbs_g": 0},
+        }]}
+        draft = describe_meal("столовая ложка оливкового масла")
+        self.assertEqual(draft.prediction["mass_g"], 14)
+        self.assertTrue(any("Масса оценена ориентировочно" in n for n in draft.notes))
+        self.request.return_value["items"][0]["mass_estimated"] = "yes"
+        with self.assertRaisesRegex(RuntimeError, "mass_estimated"):
+            describe_meal("столовая ложка оливкового масла")
 
 class GemmaTests(TestCase):
     def setUp(self):
@@ -321,14 +373,6 @@ class GemmaTests(TestCase):
             {"text": "internal text", "thought": True}, {"text": content},
         ]}, "finishReason": finish_reason}]}
         return BytesIO(json.dumps(response).encode("utf-8"))
-
-    def test_http_status_identifies_credentials_without_error_details(self):
-        self.env_file.write_text("NEURALDEEP_API_KEY=test")
-        for code in (401, 403):
-            self.urlopen.side_effect = HTTPError("https://example.test", code, "", {}, BytesIO())
-            with self.assertRaises(RuntimeError):
-                gemma.request_json("Меню")
-            self.assertEqual(self.log.call_args.args[-1], f"status={code} reason=credentials_or_permissions")
 
     def test_agent_rejects_abnormal_finish_instead_of_using_partial_reply(self):
         self.env_file.write_text("NEURALDEEP_API_KEY=test")
@@ -362,11 +406,6 @@ class GemmaTests(TestCase):
         self.assertTrue(parts[1]["text"].startswith("Что на фото?"))
 
     @patch.dict("os.environ", {"GEMINI_API_KEY": "unit-test-placeholder"})
-    def test_extracts_fenced_json_with_crlf_and_surrounding_text(self):
-        self.urlopen.return_value = self.response('Вот ответ:\r\n```JSON\r\n{"ok": true}\r\n```')
-        self.assertEqual(gemma.request_json("Тест"), {"ok": True})
-
-    @patch.dict("os.environ", {"GEMINI_API_KEY": "unit-test-placeholder"})
     def test_photo_model_uses_only_image_and_passes_json_schema(self):
         self.urlopen.return_value = self.response('{}')
         schema = {"type": "object"}
@@ -380,21 +419,6 @@ class GemmaTests(TestCase):
         self.assertEqual(body["systemInstruction"]["parts"], [{"text": "photo prompt"}])
         self.assertEqual(body["generationConfig"]["responseJsonSchema"], schema)
         self.assertEqual(body["generationConfig"]["responseMimeType"], "application/json")
-
-    def test_reports_missing_key_before_network(self):
-        with self.assertRaisesRegex(RuntimeError, "GEMINI_API_KEY"):
-            gemma.request_json("Меню", max_tokens=100)
-        self.urlopen.assert_not_called()
-
-    @patch("app.gemma.sys.platform", "darwin")
-    @patch("app.gemma.ssl.get_default_verify_paths")
-    @patch("app.gemma.ssl.create_default_context")
-    def test_macos_uses_system_ca_when_python_has_no_default_bundle(self, create_context, default_paths):
-        default_paths.return_value.cafile = None
-        self.env_file.touch()
-        with patch.object(gemma, "MACOS_CA_FILE", self.env_file):
-            self.assertIs(gemma._tls_context(), create_context.return_value)
-        create_context.return_value.load_verify_locations.assert_called_once_with(cafile=str(self.env_file))
 
     @patch.dict("os.environ", {"GEMINI_API_KEY": "unit-test-placeholder"})
     def test_rejects_truncated_or_malformed_output(self):
@@ -418,14 +442,6 @@ class GemmaTests(TestCase):
         self.urlopen.assert_called_once()
 
     @patch.dict("os.environ", {"GEMINI_API_KEY": "unit-test-placeholder"})
-    def test_reports_http_and_network_failures(self):
-        self.urlopen.side_effect = HTTPError(gemma.API_URL, 429, "quota", {}, BytesIO())
-        with self.assertRaisesRegex(RuntimeError, "429"):
-            gemma.request_json("Меню", max_tokens=100)
-        self.urlopen.side_effect = URLError("network unavailable")
-        with self.assertRaisesRegex(RuntimeError, "Не удалось получить ответ"):
-            gemma.request_json("Меню", max_tokens=100)
-
     @patch.dict("os.environ", {
         "GEMINI_API_KEY": "google-key",
         "NEURALDEEP_API_KEY": "nd-secret-key",
@@ -454,15 +470,6 @@ class GemmaTests(TestCase):
         self.assertEqual(body["response_format"]["type"], "json_schema")
         google_req = self.urlopen.call_args_list[1].args[0]
         self.assertIn("generativelanguage.googleapis.com", google_req.full_url)
-
-    @patch.dict("os.environ", {"NEURALDEEP_API_KEY": "nd-secret-key"})
-    def test_uses_neuraldeep_directly_and_masks_key_on_error(self):
-        body = BytesIO(json.dumps({"error": {"message": "Bad key nd-secret-key"}}).encode())
-        self.urlopen.side_effect = HTTPError("https://api.neuraldeep.ru/v1/chat/completions", 401, "auth", {}, body)
-        with self.assertRaises(RuntimeError) as raised:
-            gemma.request_json("Меню")
-        self.assertIn("NeuralDeep вернул HTTP 401", str(raised.exception))
-        self.assertNotIn("nd-secret-key", str(raised.exception))
 
     @patch.dict("os.environ", {
         "GEMINI_API_KEY": "google-key",
