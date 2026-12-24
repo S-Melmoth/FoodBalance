@@ -63,12 +63,12 @@ def _get_user_state(ctx: ToolContext) -> ToolResult:
     plans = get_plans(ctx.user_id, db_path=ctx.db_path)
     week_plans = [
         {
-            "plan_id": p["plan_id"],
-            "created_at": p["created_at"],
-            "daily_targets": p["payload"].get("daily_targets"),
+            "plan_id": plan["plan_id"],
+            "created_at": plan["created_at"],
+            "daily_targets": plan["payload"].get("daily_targets"),
         }
-        for p in plans
-        if p["kind"] == "week"
+        for plan in plans
+        if plan["kind"] == "week"
     ][:3]
     return {
         "profile": asdict(profile) if profile else None,
@@ -95,14 +95,14 @@ def _preview_meal(args: dict, ctx: ToolContext) -> ToolResult:
         draft = describe_meal(description)
         if grams is not None:
             draft = draft.corrected({"mass_g": grams})
+    elif ctx.image_path is None:
+        raise ValueError("Изображение не приложено. Попроси пользователя загрузить фото.")
+    elif kind == "photo":
+        draft = estimate_photo(ctx.image_path, mass_g=grams)
     else:
-        if ctx.image_path is None:
-            raise ValueError("Изображение не приложено. Попроси пользователя загрузить фото.")
-        if kind == "photo":
-            draft = estimate_photo(ctx.image_path, mass_g=grams)
-        else:
-            label = read_label(ctx.image_path)
-            draft, estimated_nutrients, _ = draft_from_label(label, grams)
+        label = read_label(ctx.image_path)
+        draft, estimated_nutrients, _ = draft_from_label(label, grams)
+
     notes = list(draft.notes)
     if estimated_nutrients:
         notes.append("Часть значений оценена приблизительно по названию продукта.")
@@ -182,13 +182,12 @@ def _draft_week_plan(args: dict, ctx: ToolContext) -> ToolResult:
     if targets is None:
         raise ValueError("Цели КБЖУ еще не сохранены. Сначала заполни анкету и сохрани цели.")
     profile = get_profile(ctx.user_id, db_path=ctx.db_path)
-    raw_prefs, raw_excl = args.get("food_preferences"), args.get("food_exclusions")
-    prefs = _preference(raw_prefs, profile.food_preferences if profile else "")
-    excl = merge_exclusions(profile.food_exclusions if profile else "", raw_excl or "")
-    plan = plan_week_from_targets(targets, food_preferences=prefs, food_exclusions=excl)
+    preferences = _preference(args.get("food_preferences"), profile.food_preferences if profile else "")
+    exclusions = merge_exclusions(profile.food_exclusions if profile else "", args.get("food_exclusions") or "")
+    plan = plan_week_from_targets(targets, food_preferences=preferences, food_exclusions=exclusions)
     pending: Draft = {
         "kind": "week_plan",
-        "payload": {**plan, "food_preferences": prefs, "food_exclusions": excl},
+        "payload": {**plan, "food_preferences": preferences, "food_exclusions": exclusions},
         "notes": ["Черновик меню на 7 дней. Сохранится после подтверждения."],
     }
     return {"draft_created": True, "pending_kind": "week_plan", "plan": _compact_week_preview(plan)}, pending

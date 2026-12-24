@@ -68,21 +68,9 @@ class ChatHistory:
     summarize_through: int | None = None
 
 
-def _prepare_history(user_id: str, session_id: str, db_path: str | Path, *, summarize: bool = True) -> ChatHistory:
-    """Keep the latest HISTORY_LIMIT messages verbatim and fold older ones into a summary."""
-    summary, through_rowid = get_chat_summary(user_id, session_id=session_id, db_path=db_path)
-    unsummarized = get_unsummarized_chat_messages(
-        user_id, session_id=session_id, after_rowid=through_rowid, db_path=db_path
-    )
-    if not summarize:
-        return ChatHistory(summary, unsummarized[-1:])
-    if len(unsummarized) <= HISTORY_LIMIT + SUMMARY_BATCH_SIZE:
-        return ChatHistory(summary, unsummarized)
-
-    overflow = unsummarized[:-HISTORY_LIMIT]
-    recent = unsummarized[-HISTORY_LIMIT:]
+def _summarize_history(summary: str, messages: list[dict]) -> str | None:
     transcript = "\n".join(
-        f"{'Пользователь' if msg['role'] == 'user' else 'Ассистент'}: {msg['content']}" for msg in overflow
+        f"{'Пользователь' if msg['role'] == 'user' else 'Ассистент'}: {msg['content']}" for msg in messages
     )
     prompt = SUMMARY_PROMPT
     if summary:
@@ -95,13 +83,34 @@ def _prepare_history(user_id: str, session_id: str, db_path: str | Path, *, summ
             response_schema=SUMMARY_SCHEMA,
             max_tokens=800,
         )
-        new_summary = result.get("summary") if isinstance(result, dict) else None
-        if isinstance(new_summary, str) and new_summary.strip():
-            return ChatHistory(new_summary.strip()[:2000], recent, overflow[-1]["rowid"])
     except (RuntimeError, ValueError, OSError):
-        # Summarization must never block a user reply; keep the previous summary and latest window.
-        pass
-    return ChatHistory(summary, unsummarized[-(HISTORY_LIMIT + SUMMARY_BATCH_SIZE) :])
+        return None
+
+    text = result.get("summary") if isinstance(result, dict) else None
+    if not isinstance(text, str) or not text.strip():
+        return None
+    return text.strip()[:2000]
+
+
+def _prepare_history(user_id: str, session_id: str, db_path: str | Path, *, summarize: bool = True) -> ChatHistory:
+    """Keep the latest HISTORY_LIMIT messages verbatim and fold older ones into a summary."""
+    summary, through_rowid = get_chat_summary(user_id, session_id=session_id, db_path=db_path)
+    unsummarized = get_unsummarized_chat_messages(
+        user_id, session_id=session_id, after_rowid=through_rowid, db_path=db_path
+    )
+    if not summarize:
+        # A local workout only needs the last message ID to detect concurrent edits.
+        return ChatHistory(summary, unsummarized[-1:])
+    window = HISTORY_LIMIT + SUMMARY_BATCH_SIZE
+    if len(unsummarized) <= window:
+        return ChatHistory(summary, unsummarized)
+
+    older = unsummarized[:-HISTORY_LIMIT]
+    updated = _summarize_history(summary, older)
+    if updated is None:
+        # Keep the old summary and retry on the next conversational turn.
+        return ChatHistory(summary, unsummarized[-window:])
+    return ChatHistory(updated, unsummarized[-HISTORY_LIMIT:], older[-1]["rowid"])
 
 
 def _build_messages(history: list[dict], text: str, ctx: ToolContext) -> tuple[list[dict], str]:
@@ -189,11 +198,9 @@ def _run_agent(
             signature = (name, json.dumps(call.get("arguments"), ensure_ascii=False, sort_keys=True))
             if signature in seen:
                 events.append("duplicate_tool_call_stopped")
-                return (
-                    "Проверь черновик и подтверди или отмени сохранение."
-                    if pending
-                    else "Повторный вызов остановлен. Уточни запрос."
-                ), pending
+                if pending:
+                    return "Проверь черновик и подтверди или отмени сохранение.", pending
+                return "Повторный вызов остановлен. Уточни запрос.", pending
             seen.add(signature)
             item, draft = _call_tool(call, ctx, pending)
             trace.append(item)

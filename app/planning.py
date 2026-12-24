@@ -266,12 +266,9 @@ def _day_loss(
     return cal_err + 0.15 * macro_err + 0.12 * meal_err + 0.04 * portion_err
 
 
-def _fit_day_grams(entries: list[dict], targets: dict[str, int]) -> None:
-    """Adjust missing portion weights in-place to match daily calorie, macro, and meal-balance targets."""
-    adjustable = [entry for entry in entries if entry["grams"] is None]
-    if not adjustable:
-        return
-
+def _initialize_portions(
+    entries: list[dict], adjustable: list[dict], target_kcal: int
+) -> tuple[dict[str, float], dict[str, float]]:
     for entry in entries:
         item = entry["item"]
         base_g = float(item["portion_g"])
@@ -280,43 +277,56 @@ def _fit_day_grams(entries: list[dict], targets: dict[str, int]) -> None:
         entry["base_g"] = base_g
         entry["min_g"] = min_g
         entry["max_g"] = max_g
-        entry["grams"] = min(max(base_g, min_g), max_g) if entry["grams"] is None else float(entry["grams"])
+        if entry["grams"] is None:
+            entry["grams"] = min(max(base_g, min_g), max_g)
+        else:
+            entry["grams"] = float(entry["grams"])
 
     totals, meal_kcal = _sum_day_nutrition(entries)
     base_kcal = totals["calories_kcal"]
-    if base_kcal > 0 and targets["calories_kcal"] > 0:
-        scale = targets["calories_kcal"] / base_kcal
+    if base_kcal > 0 and target_kcal > 0:
+        scale = target_kcal / base_kcal
         for entry in adjustable:
             scaled = _round_grams(entry["grams"] * scale, entry["base_g"])
             entry["grams"] = min(max(scaled, entry["min_g"]), entry["max_g"])
         totals, meal_kcal = _sum_day_nutrition(entries)
+    return totals, meal_kcal
 
+
+def _fit_day_grams(entries: list[dict], targets: dict[str, int]) -> None:
+    """Scale missing portions to the calorie target, then refine them one at a time."""
+    adjustable = [entry for entry in entries if entry["grams"] is None]
+    if not adjustable:
+        return
+
+    totals, meal_kcal = _initialize_portions(entries, adjustable, targets["calories_kcal"])
     best_loss = _day_loss(totals, meal_kcal, targets, adjustable)
     # Try both directions for each portion, starting with coarse steps.
     for step in (25.0, 10.0, 5.0):
         for _ in range(15):
             improved = False
             for entry in adjustable:
-                per = entry["item"]["per_100g"]
+                per_100g = entry["item"]["per_100g"]
                 meal = entry["meal"]
-                cur_g = entry["grams"]
-                best_cand = None
+                current_g = entry["grams"]
+                best_change = None
                 for delta in (step, -step):
-                    cand_g = min(max(cur_g + delta, entry["min_g"]), entry["max_g"])
-                    actual_delta = cand_g - cur_g
-                    if actual_delta == 0:
+                    candidate_g = min(max(current_g + delta, entry["min_g"]), entry["max_g"])
+                    change_g = candidate_g - current_g
+                    if change_g == 0:
                         continue
-                    cand_totals = {n: totals[n] + per[n] * actual_delta / 100 for n in NUTRIENTS}
-                    cand_meals = dict(meal_kcal)
-                    cand_meals[meal] += per["calories_kcal"] * actual_delta / 100
-                    entry["grams"] = cand_g
-                    cand_loss = _day_loss(cand_totals, cand_meals, targets, adjustable)
-                    entry["grams"] = cur_g
-                    if cand_loss + 1e-12 < best_loss:
-                        best_loss = cand_loss
-                        best_cand = (cand_g, cand_totals, cand_meals)
-                if best_cand is not None:
-                    entry["grams"], totals, meal_kcal = best_cand
+                    new_totals = {n: totals[n] + per_100g[n] * change_g / 100 for n in NUTRIENTS}
+                    new_meal_kcal = dict(meal_kcal)
+                    new_meal_kcal[meal] += per_100g["calories_kcal"] * change_g / 100
+                    # The loss includes a penalty for changing the portion itself.
+                    entry["grams"] = candidate_g
+                    loss = _day_loss(new_totals, new_meal_kcal, targets, adjustable)
+                    entry["grams"] = current_g
+                    if loss + 1e-12 < best_loss:
+                        best_loss = loss
+                        best_change = (candidate_g, new_totals, new_meal_kcal)
+                if best_change is not None:
+                    entry["grams"], totals, meal_kcal = best_change
                     improved = True
             if not improved:
                 break

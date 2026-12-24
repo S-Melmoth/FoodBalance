@@ -55,20 +55,20 @@ def format_pending_summary(action: Draft | None) -> str:
         summary = f"Запись в дневник: {name} ({mass}, {kcal})"
         macros = [data.get(key) for key in ("protein_g", "fat_g", "carbs_g")]
         if any(value is not None for value in macros):
-            summary += ". Б/Ж/У, г: " + " / ".join(f"{v:g}" if v is not None else "—" for v in macros)
+            summary += ". Б/Ж/У, г: " + " / ".join(f"{value:g}" if value is not None else "—" for value in macros)
         return summary
     if kind == "targets":
-        t = data.get("daily_targets") or {}
+        targets = data.get("daily_targets") or {}
         profile = data.get("profile", {})
         return (
-            f"Профиль и дневные цели: {t.get('calories_kcal', '—')} ккал "
-            f"(Б {t.get('protein_g', '—')} / Ж {t.get('fat_g', '—')} / У {t.get('carbs_g', '—')} г). "
+            f"Профиль и дневные цели: {targets.get('calories_kcal', '—')} ккал "
+            f"(Б {targets.get('protein_g', '—')} / Ж {targets.get('fat_g', '—')} / У {targets.get('carbs_g', '—')} г). "
             f"Предпочтения: {profile.get('food_preferences') or 'нет'}. "
             f"Исключения: {profile.get('food_exclusions') or 'нет'}"
         )
     if kind == "week_plan":
-        t = data.get("daily_targets") or {}
-        return f"Меню на 7 дней (цель {t.get('calories_kcal', '—')} ккал/день)"
+        targets = data.get("daily_targets") or {}
+        return f"Меню на 7 дней (цель {targets.get('calories_kcal', '—')} ккал/день)"
     if kind == "workout":
         kind_label = WORKOUT_KINDS.get(str(data.get("kind")), str(data.get("kind")))
         return (
