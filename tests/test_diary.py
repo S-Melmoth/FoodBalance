@@ -13,7 +13,7 @@ from app import Questionnaire, get_daily_summary, get_history, get_profile, save
 from app import describe_meal, predict_food, read_label
 from app import gemma
 from app.history import local_timezone
-from app.recognition import FoodLabel, NutritionBasis, estimate_photo
+from app.recognition import FoodLabel, NutritionBasis, draft_from_label, estimate_photo
 
 
 class HistoryTests(TestCase):
@@ -201,6 +201,17 @@ class RecognitionTests(TestCase):
         self.assertEqual(edited.prediction["calories_kcal"], 161.7)
         self.assertEqual(edited.prediction["fat_g"], 9.27)
 
+    def test_empty_column_never_overrides_printed_serving(self):
+        values = {"calories_kcal": 120, "protein_g": 4, "fat_g": 0, "carbs_g": 20}
+        label = FoodLabel("Хлеб", NutritionBasis(100, dict.fromkeys(values)), NutritionBasis(50, values))
+        draft, estimate, per_100g = draft_from_label(label, 100)
+        self.request.assert_not_called()
+        self.assertIsNone(estimate)
+        self.assertEqual(per_100g["calories_kcal"], 240)
+        self.assertEqual(draft.prediction["calories_kcal"], 240)
+        self.assertEqual(draft.prediction["fat_g"], 0)
+        self.assertEqual(draft.corrected({"mass_g": 75}).prediction["calories_kcal"], 180)
+
     def test_label_with_unknown_serving_mass_cannot_be_scaled(self):
         self.request.return_value = {"product": "Печенье", "per_100g": None, "per_serving": {
             "mass_g": None, "calories_kcal": 80, "protein_g": None, "fat_g": 4, "carbs_g": 10,
@@ -301,6 +312,7 @@ class GemmaTests(TestCase):
         self.env_file = Path(folder) / ".env"
         self.enterContext(patch.object(gemma, "ENV_FILE", self.env_file))
         self.enterContext(patch.dict("os.environ", {}, clear=True))
+        self.log = self.enterContext(patch.object(gemma, "_log_vlm"))
         self.urlopen = self.enterContext(patch.object(gemma, "urlopen"))
 
     @staticmethod
@@ -309,6 +321,22 @@ class GemmaTests(TestCase):
             {"text": "internal text", "thought": True}, {"text": content},
         ]}, "finishReason": finish_reason}]}
         return BytesIO(json.dumps(response).encode("utf-8"))
+
+    def test_http_status_identifies_credentials_without_error_details(self):
+        self.env_file.write_text("NEURALDEEP_API_KEY=test")
+        for code in (401, 403):
+            self.urlopen.side_effect = HTTPError("https://example.test", code, "", {}, BytesIO())
+            with self.assertRaises(RuntimeError):
+                gemma.request_json("Меню")
+            self.assertEqual(self.log.call_args.args[-1], f"status={code} reason=credentials_or_permissions")
+
+    def test_agent_rejects_abnormal_finish_instead_of_using_partial_reply(self):
+        self.env_file.write_text("NEURALDEEP_API_KEY=test")
+        for reason in ("content_filter", "error", "length", "tool_calls"):
+            choice = {"finish_reason": reason, "message": {"content": "partial"}}
+            self.urlopen.return_value = BytesIO(json.dumps({"choices": [choice]}).encode())
+            with self.subTest(reason=reason), self.assertRaises(RuntimeError):
+                gemma.request_agent_step([], [], system_instruction="sys")
 
     def test_sends_json_request_and_reads_key_from_dotenv(self):
         self.env_file.write_text('GEMINI_API_KEY="unit-test-placeholder"\n')
@@ -402,13 +430,10 @@ class GemmaTests(TestCase):
         "GEMINI_API_KEY": "google-key",
         "NEURALDEEP_API_KEY": "nd-secret-key",
     })
-    def test_falls_back_to_neuraldeep_when_google_fails(self):
-        nd_response = BytesIO(json.dumps({
-            "choices": [{"message": {"content": '{"ok": true}'}, "finish_reason": "stop"}],
-        }).encode("utf-8"))
+    def test_falls_back_to_google_when_neuraldeep_fails(self):
         self.urlopen.side_effect = [
-            HTTPError(gemma.API_URL, 429, "quota", {}, BytesIO()),
-            nd_response,
+            HTTPError("https://api.neuraldeep.ru/v1/chat/completions", 429, "quota", {}, BytesIO()),
+            self.response('{"ok": true}'),
         ]
         result = gemma.request_json(
             "Оцени",
@@ -419,7 +444,7 @@ class GemmaTests(TestCase):
         )
         self.assertEqual(result, {"ok": True})
         self.assertEqual(self.urlopen.call_count, 2)
-        nd_req = self.urlopen.call_args_list[1].args[0]
+        nd_req = self.urlopen.call_args_list[0].args[0]
         self.assertEqual(nd_req.full_url, "https://api.neuraldeep.ru/v1/chat/completions")
         self.assertEqual(nd_req.get_header("Authorization"), "Bearer nd-secret-key")
         body = json.loads(nd_req.data)
@@ -427,6 +452,8 @@ class GemmaTests(TestCase):
         self.assertEqual(body["messages"][0], {"role": "system", "content": "sys"})
         self.assertEqual(body["messages"][1]["content"][1]["image_url"]["url"], "data:image/png;base64,aW1n")
         self.assertEqual(body["response_format"]["type"], "json_schema")
+        google_req = self.urlopen.call_args_list[1].args[0]
+        self.assertIn("generativelanguage.googleapis.com", google_req.full_url)
 
     @patch.dict("os.environ", {"NEURALDEEP_API_KEY": "nd-secret-key"})
     def test_uses_neuraldeep_directly_and_masks_key_on_error(self):
@@ -443,15 +470,15 @@ class GemmaTests(TestCase):
     })
     def test_reports_service_unavailable_when_both_providers_fail(self):
         self.urlopen.side_effect = [
-            HTTPError(gemma.API_URL, 429, "quota", {}, BytesIO()),
             URLError("neuraldeep down"),
+            HTTPError(gemma.API_URL, 429, "quota", {}, BytesIO()),
         ]
         with self.assertRaises(RuntimeError) as raised:
             gemma.request_json("Меню")
         message = str(raised.exception)
         self.assertTrue(message.startswith("Не сработали оба провайдера."))
-        self.assertIn("Google AI Studio: Google AI Studio вернул HTTP 429.", message)
         self.assertIn("NeuralDeep: Не удалось получить ответ. Сервис недоступен.", message)
+        self.assertIn("Google AI Studio: Google AI Studio вернул HTTP 429.", message)
         self.assertNotIn("google-key", message)
         self.assertNotIn("nd-secret-key", message)
 
@@ -471,19 +498,71 @@ class GemmaTests(TestCase):
                 }
             },
         }
-        nd_response = BytesIO(json.dumps({
-            "choices": [{"message": {"content": '{"days": []}'}, "finish_reason": "stop"}],
-        }).encode("utf-8"))
         self.urlopen.side_effect = [
-            HTTPError(gemma.API_URL, 429, "quota", {}, BytesIO()),
-            nd_response,
+            HTTPError("https://api.neuraldeep.ru/v1/chat/completions", 429, "quota", {}, BytesIO()),
+            self.response('{"days": []}'),
         ]
         gemma.request_json("Меню", response_schema=schema)
-        google_body = json.loads(self.urlopen.call_args_list[0].args[0].data)
-        nd_body = json.loads(self.urlopen.call_args_list[1].args[0].data)
+        nd_body = json.loads(self.urlopen.call_args_list[0].args[0].data)
+        google_body = json.loads(self.urlopen.call_args_list[1].args[0].data)
         google_days = google_body["generationConfig"]["responseJsonSchema"]["properties"]["days"]
         nd_days = nd_body["response_format"]["json_schema"]["schema"]["properties"]["days"]
         self.assertNotIn("minItems", google_days)
         self.assertNotIn("maxItems", google_days)
         self.assertEqual(nd_days["minItems"], 7)
         self.assertEqual(nd_days["maxItems"], 7)
+
+    @patch.dict("os.environ", {
+        "GEMINI_API_KEY": "google-key",
+        "NEURALDEEP_API_KEY": "nd-secret-key",
+    })
+    def test_native_tool_calling_on_neuraldeep_and_google_fallback(self):
+        tools = [{
+            "type": "function",
+            "function": {
+                "name": "get_user_state",
+                "description": "Read state",
+                "parameters": {"type": "object", "properties": {}, "additionalProperties": False},
+            },
+        }]
+        messages = [
+            {"role": "user", "content": "Какой баланс?"},
+            {"role": "assistant", "content": "", "tool_calls": [{"id": "c1", "name": "get_user_state", "arguments": {}}]},
+            {"role": "tool", "tool_call_id": "c1", "name": "get_user_state", "content": '{"kcal": 100}'},
+        ]
+        nd_resp = BytesIO(json.dumps({
+            "choices": [{
+                "finish_reason": "tool_calls",
+                "message": {
+                    "content": None,
+                    "tool_calls": [{"id": "c2", "type": "function", "function": {"name": "get_user_state", "arguments": "{}"}}],
+                },
+            }],
+        }).encode("utf-8"))
+        self.urlopen.return_value = nd_resp
+        step = gemma.request_agent_step(messages, tools, system_instruction="sys")
+        self.assertEqual(step["tool_calls"], [{"id": "c2", "name": "get_user_state", "arguments": {}}])
+        nd_payload = json.loads(self.urlopen.call_args.args[0].data)
+        self.assertEqual(nd_payload["tool_choice"], "auto")
+        self.assertEqual(nd_payload["messages"][-1]["role"], "tool")
+
+        google_resp = BytesIO(json.dumps({
+            "candidates": [{
+                "finishReason": "STOP",
+                "content": {"parts": [
+                    {"thought": True, "text": "internal"},
+                    {"functionCall": {"name": "get_user_state", "args": {}}},
+                ]},
+            }],
+        }).encode("utf-8"))
+        self.urlopen.side_effect = [
+            HTTPError("https://api.neuraldeep.ru/v1/chat/completions", 503, "down", {}, BytesIO()),
+            google_resp,
+        ]
+        step_g = gemma.request_agent_step(messages, tools, system_instruction="sys")
+        self.assertEqual(step_g["content"], "")
+        self.assertEqual(step_g["tool_calls"][0]["id"], "gcall_1_get_user_state")
+        self.assertEqual(step_g["tool_calls"][0]["name"], "get_user_state")
+        g_payload = json.loads(self.urlopen.call_args_list[-1].args[0].data)
+        self.assertNotIn("additionalProperties", g_payload["tools"][0]["functionDeclarations"][0]["parameters"])
+        self.assertIn("functionResponse", g_payload["contents"][-1]["parts"][0])

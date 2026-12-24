@@ -4,8 +4,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import TestCase
 from unittest.mock import patch
-from app import Questionnaire, daily_targets
-from app import Questionnaire, plan_week
+from app import Questionnaire, daily_targets, plan_week
 from app.catalog import read_catalog
 from app.planning import MEALS, WEEKDAYS
 

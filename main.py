@@ -1,35 +1,47 @@
 """Terminal interface for FoodBalance."""
 
 import argparse
-from dataclasses import replace
-from datetime import date, datetime
 import math
 import os
-from pathlib import Path
 import shlex
 import sqlite3
 import sys
+from dataclasses import replace
+from datetime import date, datetime
+from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import cast
 
 from app import (
     Questionnaire,
+    cancel_pending_action,
+    chat_turn,
+    clear_chat_session,
+    confirm_pending_action,
     daily_targets,
     describe_meal,
+    format_pending_summary,
     get_daily_summary,
     get_history,
+    get_pending_action,
     get_plans,
     get_profile,
     plan_week,
     read_label,
-    save_plan,
     save_prediction,
     save_profile,
 )
-from app.history import DB_PATH, get_saved_targets, local_timezone, update_profile_preferences
+from app.drafts import save_targets, save_week
+from app.history import DB_PATH, get_saved_targets, local_timezone, transaction
 from app.nutrition import Activity, Goal, Sex
-from app.planning import WEEKDAYS, plan_week_from_targets
-from app.recognition import MealDraft, draft_from_label, estimate_photo, validate_prediction
+from app.planning import WEEKDAYS, merge_exclusions, plan_week_from_targets
+from app.recognition import (
+    MealDraft,
+    draft_from_label,
+    estimate_photo,
+    validate_prediction,
+)
+from app.workouts import WORKOUT_KINDS
 
 MEALS = {"breakfast": "Завтрак", "lunch": "Обед", "dinner": "Ужин"}
 WEEKDAY_NAMES = dict(zip(WEEKDAYS, (
@@ -72,9 +84,16 @@ def _show_meal(prediction: dict) -> None:
 def _show_daily_summary(summary: dict) -> None:
     day_label = date.fromisoformat(summary["date"]).strftime("%d.%m.%Y")
     print(f"\nИтого за {day_label} ({len(summary['entries'])} зап.) · {_nutrition(summary['totals'])}")
+    workouts = summary.get("workouts") or []
+    burned = float(summary.get("burned_kcal") or 0.0)
+    if workouts:
+        print(f"Тренировки ({len(workouts)} зап.) · сожжено ~{round(burned)} ккал")
     if summary["targets"] is not None:
         print(f"Дневная цель · {_nutrition(summary['targets'])}")
-        print(f"Остаток к цели · {_nutrition(summary['remaining'])}")
+        if workouts:
+            print(f"Остаток к цели (с учётом тренировок) · {_nutrition(summary['remaining'])}")
+        else:
+            print(f"Остаток к цели · {_nutrition(summary['remaining'])}")
 
 
 def _show_week(plan: dict) -> None:
@@ -84,7 +103,7 @@ def _show_week(plan: dict) -> None:
     elif plan.get("excluded_notes"):
         print("Исключения из анкеты · " + plan["excluded_notes"])
 
-    for fallback, day in zip(WEEKDAYS, plan["days"]):
+    for fallback, day in zip(WEEKDAYS, plan["days"], strict=False):
         print(f"\n{WEEKDAY_NAMES[day.get('weekday', fallback)]}")
         for meal, label in MEALS.items():
             portions = ", ".join(f"{item['name']} ({item['mass_g']:g} г)" for item in day["meals"][meal])
@@ -211,7 +230,7 @@ def _review_meal(draft: MealDraft, args: argparse.Namespace) -> None:
 def _positive_grams(value: str) -> float:
     grams = float(value.replace(",", "."))
     if not math.isfinite(grams) or grams <= 0:
-        raise ValueError("Введите положительную массу в граммах.")
+        raise ValueError("Введи положительную массу в граммах.")
     return grams
 
 
@@ -223,7 +242,7 @@ def _optional_grams(prompt: str) -> float | None:
         try:
             return _positive_grams(value)
         except ValueError:
-            print("Введите положительную массу в граммах.")
+            print("Введи положительную массу в граммах.")
 
 
 def _parse_user_path(raw: str) -> Path:
@@ -287,7 +306,7 @@ def _run_add(args: argparse.Namespace) -> None:
             draft, estimated_nutrients, _ = draft_from_label(label, grams)
             if estimated_nutrients:
                 print("Приблизительная оценка по названию на 100 г · " + _nutrition(estimated_nutrients))
-            print("Проверьте рассчитанные значения КБЖУ перед сохранением.")
+            print("Проверь рассчитанные значения КБЖУ перед сохранением.")
     _review_meal(draft, args)
 
 
@@ -308,33 +327,33 @@ def _run_plan(args: argparse.Namespace) -> None:
             "Есть ли предпочтения в еде? Например, рыба и гречка (Enter — пропустить) > ",
             saved_prefs,
         )
-        exclusions = _prompt_with_default(
-            "Какие продукты исключить? Например, арахис (Enter — пропустить) > ",
-            saved_excl,
-        )
+        if saved_excl:
+            print(f"Исключения профиля: {saved_excl}")
+        extra = input("Что дополнительно исключить на эту неделю? (Enter — пропустить) > ")
+        exclusions = merge_exclusions(saved_excl, extra)
         payload = plan_week_from_targets(targets, food_preferences=preferences, food_exclusions=exclusions)
         _show_week(payload)
-        if _confirm("Сохранить результат"):
-            save_plan(args.user, "week", payload, db_path=args.db)
-            if answers is not None:
-                save_profile(args.user, replace(answers, food_preferences=preferences, food_exclusions=exclusions), db_path=args.db)
-            elif profile is not None:
-                update_profile_preferences(args.user, preferences, exclusions, db_path=args.db)
+        if _confirm("Сохранить меню и анкету" if answers else "Сохранить меню"):
+            with transaction(args.db) as db:
+                save_week(
+                    db, args.user, {**payload, "food_preferences": preferences, "food_exclusions": exclusions}
+                )
+                if answers is not None:
+                    current = get_profile(args.user, db_path=db)
+                    if current:
+                        answers = replace(
+                            answers,
+                            food_preferences=current.food_preferences,
+                            food_exclusions=current.food_exclusions,
+                        )
+                    save_profile(args.user, answers, db_path=db)
             print("Результат сохранен.")
     else:
         answers, targets = _questionnaire()
-        payload = {"daily_targets": targets}
         print("Дневные ориентиры · " + _nutrition(targets))
         if _confirm("Сохранить результат"):
-            save_plan(args.user, "targets", payload, db_path=args.db)
-            existing = get_profile(args.user, db_path=args.db)
-            if existing is not None:
-                answers = replace(
-                    answers,
-                    food_preferences=existing.food_preferences,
-                    food_exclusions=existing.food_exclusions,
-                )
-            save_profile(args.user, answers, db_path=args.db)
+            with transaction(args.db) as db:
+                save_targets(db, args.user, answers)
             print("Результат сохранен.")
 
 
@@ -346,7 +365,8 @@ def _run_today(args: argparse.Namespace) -> None:
         except ValueError:
             raise ValueError("Укажи дату в формате ГГГГ-ММ-ДД, например 2026-12-03.") from None
     summary = get_daily_summary(args.user, target_date=target_date, db_path=args.db)
-    if not summary["entries"]:
+    workouts = summary.get("workouts") or []
+    if not summary["entries"] and not workouts:
         day_label = date.fromisoformat(summary["date"]).strftime("%d.%m.%Y")
         print(f"За {day_label} записей пока нет.")
         if summary["targets"] is not None:
@@ -355,7 +375,102 @@ def _run_today(args: argparse.Namespace) -> None:
     for entry in summary["entries"]:
         print(_format_moscow_time(entry["created_at"]))
         _show_meal(entry)
+    for workout in workouts:
+        kind_label = WORKOUT_KINDS.get(workout["kind"], workout["kind"])
+        print(
+            f"{_format_moscow_time(workout['created_at'])} · {kind_label}: "
+            f"{workout['activity_name']} · {workout['duration_min']:g} мин · ~{round(workout['estimated_kcal'])} ккал"
+        )
     _show_daily_summary(summary)
+
+
+def _parse_chat_attachment(raw: str) -> tuple[str, Path, float | None, str]:
+    tokens = shlex.split(raw) if os.name != "nt" else raw.split()
+    cmd = tokens[0].lower()
+    image_kind = "photo" if cmd == "/photo" else "label"
+    if len(tokens) < 2:
+        raise ValueError(f"Укажи путь к файлу: {cmd} <путь> [граммы]")
+    image_path = _parse_user_path(tokens[1])
+    grams = _positive_grams(tokens[2]) if len(tokens) >= 3 else None
+    note = " ".join(tokens[3:]) if len(tokens) > 3 else ""
+    return image_kind, image_path, grams, note
+
+
+def _run_chat(args: argparse.Namespace) -> None:
+    session_id = args.session
+    print("FoodBalance · диалоговый режим")
+    print("Команды: /photo <путь> [г], /label <путь> [г], /confirm, /cancel, /clear, /exit")
+    pending = get_pending_action(args.user, session_id=session_id, db_path=args.db)
+    if pending is not None:
+        print("Есть черновик: " + format_pending_summary(pending))
+
+    while True:
+        try:
+            raw = input("Ты > ").strip()
+        except (KeyboardInterrupt, EOFError):
+            print("\nЧат завершён.")
+            return
+        if not raw:
+            continue
+        cmd = raw.split()[0].lower()
+        if cmd in {"/exit", "/quit", "выход"}:
+            return
+        if cmd == "/clear":
+            pending = None
+            clear_chat_session(args.user, session_id=session_id, db_path=args.db)
+            print("История чата очищена.")
+            continue
+        if cmd in {"/confirm", "/cancel", "отмена"} or (pending and raw.lower() in {"да", "подтверждаю"}):
+            if not pending:
+                print("Бот > Нет активного черновика.")
+                continue
+            finish = cancel_pending_action if cmd in {"/cancel", "отмена"} else confirm_pending_action
+            try:
+                res = finish(args.user, session_id=session_id, draft_id=pending["draft_id"], db_path=args.db)
+                pending = None
+                print(f"Бот > {res['summary']}")
+            except ValueError as error:
+                print(f"FoodBalance · {error}")
+                pending = get_pending_action(args.user, session_id=session_id, db_path=args.db)
+                if pending:
+                    print("Черновик: " + format_pending_summary(pending))
+            continue
+
+        image_kind: str | None = None
+        image_path: Path | None = None
+        grams: float | None = None
+        text = raw
+        if cmd in {"/photo", "/label"}:
+            try:
+                image_kind, image_path, grams, text = _parse_chat_attachment(raw)
+            except ValueError as error:
+                print(f"FoodBalance · {error}")
+                continue
+
+        try:
+            result = chat_turn(
+                args.user,
+                text,
+                session_id=session_id,
+                image_path=image_path,
+                image_kind=image_kind,
+                grams=grams,
+                db_path=args.db,
+            )
+        except (RuntimeError, ValueError, OSError) as error:
+            print(f"FoodBalance · {error}")
+            continue
+        if result["tool_calls"]:
+            tools_used = ", ".join(step["tool"] for step in result["tool_calls"])
+            print(f"[инструменты: {tools_used}]")
+        print(f"Бот > {result['reply']}")
+        pending = result["pending_action"]
+        if pending:
+            print("Черновик: " + format_pending_summary(pending))
+            if pending["kind"] == "meal" and pending["payload"]["mass_g"] is None:
+                print("Напиши массу в граммах или отмени командой /cancel.")
+                continue
+            print("Подтверди командой /confirm (или «да») или отмени командой /cancel.")
 
 
 def _run_plans(args: argparse.Namespace) -> None:
@@ -422,6 +537,8 @@ def _build_parser() -> argparse.ArgumentParser:
     today = commands.add_parser("today", help="показать записи и баланс КБЖУ за день")
     today.add_argument("--date", help="дата в формате ГГГГ-ММ-ДД (по умолчанию сегодня)")
 
+    chat = commands.add_parser("chat", help="диалог с агентом по питанию и тренировкам")
+    chat.add_argument("--session", default="default", help="идентификатор сессии чата")
     commands.add_parser("targets", help="пройти анкету и рассчитать дневные цели")
     commands.add_parser("week", help="составить меню на неделю по целям и предпочтениям")
     commands.add_parser("plans", help="показать сохраненные цели и меню")
@@ -437,6 +554,8 @@ def main(argv: list[str] | None = None) -> int:
             _run_add(args)
         elif args.command == "today":
             _run_today(args)
+        elif args.command == "chat":
+            _run_chat(args)
         elif args.command in {"targets", "week"}:
             _run_plan(args)
         elif args.command == "plans":

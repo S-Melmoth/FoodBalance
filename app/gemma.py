@@ -1,4 +1,4 @@
-"""LLM client with Google AI Studio primary and NeuralDeep fallback."""
+"""LLM client with NeuralDeep primary and Google AI Studio fallback."""
 
 import base64
 import json
@@ -25,7 +25,7 @@ NEURALDEEP_BASE_URL_NAME = "NEURALDEEP_BASE_URL"
 NEURALDEEP_MODEL_NAME = "NEURALDEEP_MODEL"
 NEURALDEEP_BASE_URL = "https://api.neuraldeep.ru/v1"
 NEURALDEEP_MODEL = "gemma-4-31b-noreason"
-DEFAULT_TIMEOUT = 120
+DEFAULT_TIMEOUT = 60
 
 
 def _log_vlm(request_id: str, operation: str, provider: str, model: str, started: float, outcome: str) -> None:
@@ -59,7 +59,9 @@ def _logged_request(request_id: str, operation: str, provider: str, model_name: 
             code = int(match.group(1)) if match else None
         message = str(error).casefold()
         cause = error.__cause__
-        if any(term in message for term in ("quota", "resource_exhausted", "billing")):
+        if code in (401, 403):
+            reason = "credentials_or_permissions"
+        elif any(term in message for term in ("quota", "resource_exhausted", "billing")):
             reason = "quota_or_billing"
         elif any(term in message for term in ("api key", "api_key", "unauthorized", "permission denied", "forbidden")):
             reason = "credentials_or_permissions"
@@ -181,17 +183,59 @@ def _extract_json(text: str) -> object:
         raise RuntimeError("Не удалось разобрать JSON-ответ сервиса.") from None
 
 
-def _simplify_google_schema(node: object) -> object:
-    """Drop array length bounds so complex nested schemas fit Google AI Studio limits."""
+def _without_schema_keys(node: object, omitted: set[str]) -> object:
     if isinstance(node, list):
-        return [_simplify_google_schema(item) for item in node]
+        return [_without_schema_keys(item, omitted) for item in node]
     if isinstance(node, dict):
-        return {
-            key: _simplify_google_schema(value)
-            for key, value in node.items()
-            if key not in ("minItems", "maxItems")
-        }
+        return {k: _without_schema_keys(v, omitted) for k, v in node.items() if k not in omitted}
     return node
+
+
+def _google_parts(api_key: str, model: str, payload: dict, timeout: int) -> list[dict]:
+    url = API_URL.replace(f"/{MODEL}:", f"/{model}:")
+    completion = _post_json(
+        url,
+        ("X-goog-api-key", api_key),
+        payload,
+        provider="Google AI Studio",
+        secrets=(api_key,),
+        timeout=timeout,
+    )
+    try:
+        candidate = completion["candidates"][0]
+        reason = candidate.get("finishReason")
+        if reason == "MAX_TOKENS":
+            raise RuntimeError("Ответ сервиса оборвался по лимиту токенов.")
+        if reason not in (None, "STOP"):
+            raise RuntimeError(f"Сервис завершил ответ со статусом {reason}.")
+        return candidate["content"]["parts"]
+    except (AttributeError, IndexError, KeyError, TypeError):
+        raise RuntimeError("В ответе сервиса отсутствует результат.") from None
+
+
+def _neuraldeep_message(api_key: str, payload: dict, timeout: int, *, allow_tools: bool = False) -> dict:
+    base_url = (_env_value(NEURALDEEP_BASE_URL_NAME) or NEURALDEEP_BASE_URL).rstrip("/")
+    completion = _post_json(
+        f"{base_url}/chat/completions",
+        ("Authorization", f"Bearer {api_key}"),
+        payload,
+        provider="NeuralDeep",
+        secrets=(api_key,),
+        timeout=timeout,
+    )
+    try:
+        choice = completion["choices"][0]
+        reason = choice.get("finish_reason")
+        if reason == "length":
+            raise RuntimeError("Ответ сервиса оборвался по лимиту токенов.")
+        if reason == "tool_calls" and allow_tools:
+            if not choice["message"].get("tool_calls"):
+                raise RuntimeError("Сервис не вернул запрошенные вызовы инструментов.")
+        elif reason not in (None, "stop"):
+            raise RuntimeError(f"Сервис завершил ответ со статусом {reason}.")
+        return choice["message"]
+    except (AttributeError, IndexError, KeyError, TypeError):
+        raise RuntimeError("В ответе сервиса отсутствует результат.") from None
 
 
 def _request_google(
@@ -209,9 +253,14 @@ def _request_google(
     parts = []
     if image is not None:
         mime_type, data = image
-        parts.append({"inline_data": {
-            "mime_type": mime_type, "data": base64.b64encode(data).decode("ascii"),
-        }})
+        parts.append(
+            {
+                "inline_data": {
+                    "mime_type": mime_type,
+                    "data": base64.b64encode(data).decode("ascii"),
+                }
+            }
+        )
     if prompt is not None:
         suffix = "\nВерни только JSON без Markdown и пояснений." if system_instruction is None else ""
         parts.append({"text": prompt + suffix})
@@ -227,28 +276,12 @@ def _request_google(
     if response_schema is not None:
         generation.update(
             responseMimeType="application/json",
-            responseJsonSchema=_simplify_google_schema(response_schema),
+            responseJsonSchema=_without_schema_keys(response_schema, {"minItems", "maxItems"}),
         )
 
-    url = API_URL.replace(f"/{MODEL}:", f"/{model}:")
-    completion = _post_json(
-        url,
-        ("X-goog-api-key", api_key),
-        payload,
-        provider="Google AI Studio",
-        secrets=(api_key,),
-        timeout=timeout,
-    )
+    parts = _google_parts(api_key, model, payload, timeout)
     try:
-        candidate = completion["candidates"][0]
-        reason = candidate.get("finishReason")
-        if reason == "MAX_TOKENS":
-            raise RuntimeError("Ответ сервиса оборвался по лимиту токенов.")
-        if reason not in (None, "STOP"):
-            raise RuntimeError(f"Сервис завершил ответ со статусом {reason}.")
-        model_output = "".join(
-            part.get("text", "") for part in candidate["content"]["parts"] if not part.get("thought")
-        ).strip()
+        model_output = "".join(part.get("text", "") for part in parts if not part.get("thought")).strip()
     except (AttributeError, IndexError, KeyError, TypeError):
         raise RuntimeError("В ответе сервиса отсутствует результат.") from None
     return _extract_json(model_output)
@@ -264,7 +297,6 @@ def _request_neuraldeep(
     response_schema: dict | None,
     timeout: int = DEFAULT_TIMEOUT,
 ) -> object:
-    base_url = (_env_value(NEURALDEEP_BASE_URL_NAME) or NEURALDEEP_BASE_URL).rstrip("/")
     model = _env_value(NEURALDEEP_MODEL_NAME) or NEURALDEEP_MODEL
 
     messages = []
@@ -299,22 +331,9 @@ def _request_neuraldeep(
             "json_schema": {"name": "FoodBalanceResponse", "schema": response_schema},
         }
 
-    completion = _post_json(
-        f"{base_url}/chat/completions",
-        ("Authorization", f"Bearer {api_key}"),
-        payload,
-        provider="NeuralDeep",
-        secrets=(api_key,),
-        timeout=timeout,
-    )
+    message = _neuraldeep_message(api_key, payload, timeout)
     try:
-        choice = completion["choices"][0]
-        reason = choice.get("finish_reason")
-        if reason == "length":
-            raise RuntimeError("Ответ сервиса оборвался по лимиту токенов.")
-        if reason not in (None, "stop"):
-            raise RuntimeError(f"Сервис завершил ответ со статусом {reason}.")
-        content = choice["message"]["content"]
+        content = message["content"]
         if not isinstance(content, str):
             raise TypeError
     except (AttributeError, IndexError, KeyError, TypeError):
@@ -334,55 +353,241 @@ def request_json(
     thinking_level: str = "minimal",
     timeout: int = DEFAULT_TIMEOUT,
 ) -> object:
-    request_id = uuid4().hex[:12]
-    google_key = _env_value(KEY_NAME)
-    neuraldeep_key = _env_value(NEURALDEEP_KEY_NAME)
+    return _with_fallback(
+        _request_neuraldeep,
+        _request_google,
+        prompt,
+        operation=operation,
+        model=model,
+        thinking_level=thinking_level,
+        max_tokens=max_tokens,
+        image=image,
+        system_instruction=system_instruction,
+        response_schema=response_schema,
+        timeout=timeout,
+    )
 
-    if not google_key and not neuraldeep_key:
+
+def _neuraldeep_messages(messages: list[dict], system_instruction: str) -> list[dict]:
+    wire_messages: list[dict] = [{"role": "system", "content": system_instruction}]
+    for msg in messages:
+        role = msg["role"]
+        if role == "tool":
+            wire_messages.append(
+                {
+                    "role": "tool",
+                    "tool_call_id": msg["tool_call_id"],
+                    "content": msg["content"],
+                }
+            )
+        elif role == "assistant" and msg.get("tool_calls"):
+            wire_messages.append(
+                {
+                    "role": "assistant",
+                    "content": msg.get("content") or None,
+                    "tool_calls": [
+                        {
+                            "id": call["id"],
+                            "type": "function",
+                            "function": {
+                                "name": call["name"],
+                                "arguments": json.dumps(call["arguments"], ensure_ascii=False),
+                            },
+                        }
+                        for call in msg["tool_calls"]
+                    ],
+                }
+            )
+        else:
+            wire_messages.append({"role": role, "content": msg.get("content", "")})
+    return wire_messages
+
+
+def _parse_neuraldeep_call(raw: dict, index: int) -> dict:
+    function = raw["function"]
+    call = {"id": str(raw.get("id") or f"call_{index}"), "name": str(function["name"]), "arguments": {}}
+    raw_args = function.get("arguments") or "{}"
+    try:
+        args = json.loads(raw_args) if isinstance(raw_args, str) else raw_args
+    except ValueError as error:
+        call["error"] = f"Некорректный JSON аргументов: {error}"
+        return call
+
+    if isinstance(args, dict):
+        call["arguments"] = args
+    else:
+        call["error"] = "Аргументы инструмента должны быть JSON-объектом."
+    return call
+
+
+def _request_neuraldeep_tools(
+    api_key: str,
+    messages: list[dict],
+    tools: list[dict],
+    *,
+    system_instruction: str,
+    max_tokens: int,
+    timeout: int,
+) -> dict:
+    model = _env_value(NEURALDEEP_MODEL_NAME) or NEURALDEEP_MODEL
+    payload: dict[str, object] = {
+        "model": model,
+        "messages": _neuraldeep_messages(messages, system_instruction),
+        "tools": tools,
+        "tool_choice": "auto",
+        "temperature": 0,
+        "max_tokens": max_tokens,
+    }
+    message = _neuraldeep_message(api_key, payload, timeout, allow_tools=True)
+    try:
+        content = message.get("content") or ""
+        if not isinstance(content, str):
+            content = ""
+        parsed_calls = [
+            _parse_neuraldeep_call(call, index) for index, call in enumerate(message.get("tool_calls") or [])
+        ]
+    except (AttributeError, IndexError, KeyError, TypeError):
+        raise RuntimeError("В ответе сервиса отсутствует результат.") from None
+    return {"content": content.strip(), "tool_calls": parsed_calls}
+
+
+def _google_messages(messages: list[dict]) -> list[dict]:
+    contents: list[dict] = []
+    for msg in messages:
+        role = msg["role"]
+        if role == "tool":
+            try:
+                response_obj = json.loads(msg["content"])
+                if not isinstance(response_obj, dict):
+                    response_obj = {"result": response_obj}
+            except ValueError:
+                response_obj = {"result": msg["content"]}
+            part = {"functionResponse": {"name": msg["name"], "response": response_obj}}
+            if (
+                contents
+                and contents[-1]["role"] == "user"
+                and any("functionResponse" in p for p in contents[-1]["parts"])
+            ):
+                contents[-1]["parts"].append(part)
+            else:
+                contents.append({"role": "user", "parts": [part]})
+        elif role == "assistant":
+            parts: list[dict] = []
+            if msg.get("content"):
+                parts.append({"text": msg["content"]})
+            for call in msg.get("tool_calls") or []:
+                parts.append({"functionCall": {"name": call["name"], "args": call["arguments"]}})
+            if parts:
+                contents.append({"role": "model", "parts": parts})
+        else:
+            contents.append({"role": "user", "parts": [{"text": msg.get("content", "")}]})
+    return contents
+
+
+def _request_google_tools(
+    api_key: str,
+    messages: list[dict],
+    tools: list[dict],
+    *,
+    model: str,
+    system_instruction: str,
+    max_tokens: int,
+    thinking_level: str,
+    timeout: int,
+) -> dict:
+    declarations = [
+        {
+            "name": tool["function"]["name"],
+            "description": tool["function"]["description"],
+            "parameters": _without_schema_keys(tool["function"]["parameters"], {"additionalProperties"}),
+        }
+        for tool in tools
+    ]
+    payload: dict[str, object] = {
+        "systemInstruction": {"parts": [{"text": system_instruction}]},
+        "contents": _google_messages(messages),
+        "tools": [{"functionDeclarations": declarations}],
+        "generationConfig": {
+            "maxOutputTokens": max_tokens,
+            "temperature": 0,
+            "thinkingConfig": {"thinkingLevel": thinking_level},
+        },
+    }
+    parts = _google_parts(api_key, model, payload, timeout)
+    try:
+        text_parts = []
+        parsed_calls = []
+        # Call IDs use the original position, including skipped parts.
+        for idx, part in enumerate(parts):
+            if part.get("thought"):
+                continue
+            if part.get("text"):
+                text_parts.append(part["text"])
+            if "functionCall" in part:
+                fc = part["functionCall"]
+                args = fc.get("args")
+                parsed_calls.append(
+                    {
+                        "id": f"gcall_{idx}_{fc['name']}",
+                        "name": str(fc["name"]),
+                        "arguments": args if isinstance(args, dict) else {},
+                    }
+                )
+    except (AttributeError, IndexError, KeyError, TypeError):
+        raise RuntimeError("В ответе сервиса отсутствует результат.") from None
+    return {"content": "".join(text_parts).strip(), "tool_calls": parsed_calls}
+
+
+def request_agent_step(
+    messages: list[dict],
+    tools: list[dict],
+    *,
+    system_instruction: str,
+    operation: str = "dialog_agent",
+    max_tokens: int = 1536,
+    model: str = MODEL,
+    thinking_level: str = "minimal",
+    timeout: int = DEFAULT_TIMEOUT,
+) -> dict:
+    """Call the LLM with native tool definitions (NeuralDeep primary, Google fallback)."""
+    return _with_fallback(
+        _request_neuraldeep_tools, _request_google_tools, messages, tools,
+        operation=operation, model=model, thinking_level=thinking_level,
+        system_instruction=system_instruction, max_tokens=max_tokens, timeout=timeout,
+    )
+
+
+def _with_fallback(neuraldeep, google, *args, operation: str, model: str, thinking_level: str, **kwargs):
+    """Use one request ID for both attempts, regardless of the response format."""
+    request_id = uuid4().hex[:12]
+    primary_key = _env_value(NEURALDEEP_KEY_NAME)
+    google_key = _env_value(KEY_NAME)
+    if not primary_key and not google_key:
         raise RuntimeError(f"Укажи {KEY_NAME} или {NEURALDEEP_KEY_NAME} в файле {ENV_FILE}.")
 
-    if not google_key:
-        return _logged_request(request_id, operation, "NeuralDeep", _env_value(NEURALDEEP_MODEL_NAME) or NEURALDEEP_MODEL, monotonic(), _request_neuraldeep,
-            neuraldeep_key or "",
-            prompt,
-            max_tokens=max_tokens,
-            image=image,
-            system_instruction=system_instruction,
-            response_schema=response_schema,
-            timeout=timeout,
+    def try_google():
+        return _logged_request(
+            request_id, operation, "Google AI Studio", model, monotonic(), google,
+            google_key, *args, model=model, thinking_level=thinking_level, **kwargs,
         )
 
-    google_started = monotonic()
+    if not primary_key:
+        return try_google()
+    primary_model = _env_value(NEURALDEEP_MODEL_NAME) or NEURALDEEP_MODEL
     try:
-        return _logged_request(request_id, operation, "Google AI Studio", model, google_started, _request_google,
-            google_key,
-            prompt,
-            max_tokens=max_tokens,
-            image=image,
-            model=model,
-            system_instruction=system_instruction,
-            response_schema=response_schema,
-            thinking_level=thinking_level,
-            timeout=timeout,
+        return _logged_request(
+            request_id, operation, "NeuralDeep", primary_model, monotonic(), neuraldeep,
+            primary_key, *args, **kwargs,
         )
-    except RuntimeError as google_error:
-        if not neuraldeep_key:
+    except RuntimeError as primary_error:
+        if not google_key:
             raise
-        fallback_model = _env_value(NEURALDEEP_MODEL_NAME) or NEURALDEEP_MODEL
         try:
-            return _logged_request(request_id, operation, "NeuralDeep", fallback_model, monotonic(), _request_neuraldeep,
-                neuraldeep_key,
-                prompt,
-                max_tokens=max_tokens,
-                image=image,
-                system_instruction=system_instruction,
-                response_schema=response_schema,
-                timeout=timeout,
-            )
-        except RuntimeError as fallback_error:
-            secrets = tuple(key for key in (google_key, neuraldeep_key) if key)
-            google_detail = _mask_secrets(str(google_error), secrets)[:300]
-            fallback_detail = _mask_secrets(str(fallback_error), secrets)[:300]
+            return try_google()
+        except RuntimeError as google_error:
+            secrets = (primary_key, google_key)
+            first = _mask_secrets(str(primary_error), secrets)[:300]
+            second = _mask_secrets(str(google_error), secrets)[:300]
             raise RuntimeError(
-                f"Не сработали оба провайдера. Google AI Studio: {google_detail} NeuralDeep: {fallback_detail}"
+                f"Не сработали оба провайдера. NeuralDeep: {first} Google AI Studio: {second}"
             ) from None

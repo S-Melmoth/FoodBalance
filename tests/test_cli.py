@@ -5,7 +5,14 @@ from tempfile import TemporaryDirectory
 from unittest import TestCase
 from unittest.mock import patch
 
-from app import get_history, get_profile, save_plan, save_prediction
+from app import (
+    Questionnaire,
+    get_history,
+    get_profile,
+    save_plan,
+    save_prediction,
+    save_profile,
+)
 from app.history import get_plans
 from app.recognition import FoodLabel, MealDraft, NutritionBasis
 from main import main
@@ -148,7 +155,7 @@ class TerminalTests(TestCase):
         self.assertEqual(entry["mass_g"], 39)
         self.assertEqual(entry["calories_kcal"], 140)
         self.assertIn("На порцию (39 г) · Энергия 140 ккал", self.output.getvalue())
-        self.assertIn("Проверьте рассчитанные значения КБЖУ перед сохранением.", self.output.getvalue())
+        self.assertIn("Проверь рассчитанные значения КБЖУ перед сохранением.", self.output.getvalue())
 
     @patch("builtins.input", side_effect=["2", "label.jpg", "", "с"])
     @patch("main.read_label")
@@ -198,17 +205,29 @@ class TerminalTests(TestCase):
 
     @patch("builtins.input", side_effect=["30", "168", "68", "1", "2", "2", "Рыба", "Свинина", "д", "", "-", "н"])
     @patch("main.plan_week_from_targets")
-    def test_week_saves_profile_and_reuses_or_clears_preferences(self, plan_week, _input):
+    def test_week_saves_questionnaire_but_keeps_menu_preferences_temporary(self, plan_week, _input):
         plan_week.side_effect = lambda targets, **_: {"daily_targets": targets, "catalog_source": "mock", "days": []}
         self.assertEqual(self.run_command("week"), 0)
         profile = get_profile("local", db_path=self.db)
-        self.assertEqual(profile.food_preferences, "Рыба")
-        self.assertEqual(profile.food_exclusions, "Свинина")
+        self.assertEqual(profile.food_preferences, "")
+        self.assertEqual(profile.food_exclusions, "")
 
         self.assertEqual(self.run_command("week"), 0)
         second_call = plan_week.call_args_list[1]
-        self.assertEqual(second_call.kwargs["food_preferences"], "Рыба")
+        self.assertEqual(second_call.kwargs["food_preferences"], "")
         self.assertEqual(second_call.kwargs["food_exclusions"], "")
+
+    @patch("builtins.input", side_effect=["рис", "рыба", "д"])
+    @patch("main.plan_week_from_targets")
+    def test_week_keeps_permanent_restrictions(self, plan_week, _input):
+        profile = Questionnaire(30, "female", 168, 68, "maintain", "light", food_exclusions="молоко")
+        save_profile("local", profile, db_path=self.db)
+        targets = {"calories_kcal": 1951, "protein_g": 98, "fat_g": 65, "carbs_g": 244}
+        save_plan("local", "targets", {"daily_targets": targets}, db_path=self.db)
+        plan_week.return_value = {"daily_targets": targets, "catalog_source": "mock", "days": []}
+        self.assertEqual(self.run_command("week"), 0)
+        plan_week.assert_called_once_with(targets, food_preferences="рис", food_exclusions="молоко, рыба")
+        self.assertEqual(get_profile("local", db_path=self.db), profile)
 
     def test_today_shows_daily_summary_and_remaining_targets(self):
         save_plan("local", "targets", {"daily_targets": {
@@ -326,6 +345,7 @@ class ServiceFallbackCliTests(TestCase):
             ]
             with (
                 patch("app.gemma._env_value", side_effect=lambda name: "k" if name in {"GEMINI_API_KEY", "NEURALDEEP_API_KEY"} else None),
+                patch("app.gemma._log_vlm"),
                 patch("app.gemma.urlopen", side_effect=OSError("offline")) as urlopen_mock,
             ):
                 for args in commands:
@@ -337,7 +357,7 @@ class ServiceFallbackCliTests(TestCase):
                         self.assertEqual(
                             stderr.getvalue().strip(),
                             "FoodBalance · Не сработали оба провайдера. "
-                            "Google AI Studio: Не удалось получить ответ. Сервис недоступен. "
-                            "NeuralDeep: Не удалось получить ответ. Сервис недоступен.",
+                            "NeuralDeep: Не удалось получить ответ. Сервис недоступен. "
+                            "Google AI Studio: Не удалось получить ответ. Сервис недоступен.",
                         )
                 self.assertEqual(urlopen_mock.call_count, 8)

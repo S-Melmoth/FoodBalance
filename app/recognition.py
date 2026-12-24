@@ -1,18 +1,18 @@
 """Prepare a diary draft from a photo, a nutrition label, or text."""
 
-from dataclasses import dataclass, replace
 import json
 import math
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 from .catalog import read_catalog
 from .gemma import request_json
 from .nutrition import NUTRIENTS
 from .prompts import (
-    LABEL_PROMPT,
-    LABEL_SCHEMA,
     LABEL_ESTIMATE_PROMPT,
     LABEL_ESTIMATE_SCHEMA,
+    LABEL_PROMPT,
+    LABEL_SCHEMA,
     PHOTO_MASS_MESSAGE,
     PHOTO_MODEL,
     PHOTO_PROMPT,
@@ -121,22 +121,28 @@ class FoodLabel:
     per_100g: NutritionBasis | None
     per_serving: NutritionBasis | None
 
+    @property
+    def bases(self) -> tuple[NutritionBasis, ...]:
+        return tuple(
+            column for column in (self.per_100g, self.per_serving)
+            if column and column.mass_g and any(v is not None for v in column.nutrients.values())
+        )
+
     def draft(self, consumed_g: float | None = None) -> MealDraft:
-        bases = tuple(basis for basis in (self.per_100g, self.per_serving) if basis is not None)
         prediction = dict.fromkeys(NUMERIC_FIELDS) | {"product": self.product}
-        return MealDraft(prediction, "Этикетка", bases).corrected({"mass_g": consumed_g})
+        return MealDraft(prediction, "Этикетка", self.bases).corrected({"mass_g": consumed_g})
 
 
 def draft_from_label(
     label: FoodLabel, consumed_g: float | None = None,
-) -> tuple[MealDraft, dict[str, float] | None, dict[str, float | None]]:
+) -> tuple[MealDraft, dict[str, float] | None, dict[str, float | None] | None]:
     """Preserve readable label values and estimate missing nutrients from the product name.
 
     Returns the diary draft, an optional pure estimate per 100 g, and the per-100 g
     basis used to recalculate the draft when the consumed mass changes.
     """
     effective_mass = consumed_g if consumed_g is not None else (label.per_serving.mass_g if label.per_serving else None)
-    basis = label.per_100g or (label.per_serving if label.per_serving and label.per_serving.mass_g else None)
+    basis = _pick_basis(label.bases, effective_mass)
     basis_mass = basis.mass_g if basis and basis.mass_g else 100.0
     known = basis.nutrients if basis else dict.fromkeys(NUTRIENTS)
     missing = [field for field in NUTRIENTS if known.get(field) is None]
@@ -165,7 +171,7 @@ def draft_from_label(
 
     if estimate is None:
         fallback = label.draft(effective_mass)
-        note = "Проверьте рассчитанные значения КБЖУ перед сохранением."
+        note = "Проверь рассчитанные значения КБЖУ перед сохранением."
         return replace(fallback, notes=(*fallback.notes, note)), None, None
 
     combined = {
@@ -179,7 +185,7 @@ def draft_from_label(
     for field in NUTRIENTS:
         value = combined[field]
         prediction[field] = round(value * effective_mass / basis_mass, 3) if effective_mass is not None else None
-    note = "Проверьте рассчитанные значения КБЖУ перед сохранением."
+    note = "Проверь рассчитанные значения КБЖУ перед сохранением."
     draft = MealDraft(
         prediction,
         "Этикетка с приблизительной оценкой",
@@ -224,6 +230,58 @@ def _load_image(image_path: str | Path) -> tuple[str, bytes]:
     return image_type, path.read_bytes()
 
 
+def _parse_ingredients(ingredients: list) -> tuple[list[dict], list[str], list[str]]:
+    parsed, visible, assumed = [], [], []
+    for item in ingredients:
+        if not isinstance(item, dict) or item.keys() != {"name", "evidence", *NUMERIC_FIELDS}:
+            raise ValueError("Некорректный ингредиент.")
+        name = item["name"]
+        if not isinstance(name, str) or not name.strip() or item["evidence"] not in ("visible", "assumed"):
+            raise ValueError("Некорректное название или основание оценки ингредиента.")
+        for field in NUMERIC_FIELDS:
+            _validate_number(item[field], field, allow_zero_mass=True)
+        names = visible if item["evidence"] == "visible" else assumed
+        names.append(name.strip())
+        parsed.append({**item, "name": name.strip()})
+    return parsed, visible, assumed
+
+
+def _ingredient_totals(ingredients: list[dict]) -> Prediction:
+    """Sum only known values. A completely missing nutrient stays unknown."""
+    prediction = dict.fromkeys((*NUMERIC_FIELDS, "product"))
+    for field in NUMERIC_FIELDS:
+        values = [item[field] for item in ingredients if item[field] is not None]
+        if values:
+            prediction[field] = round(sum(values), 3) if field != "mass_g" else sum(values)
+    if prediction["mass_g"] == 0:
+        prediction["mass_g"] = None
+
+    return prediction
+
+
+def _apply_measured_mass(prediction: Prediction, ingredients: list[dict], mass_g: float) -> str | None:
+    """Scale the dish and its components together, returning a note for the diary."""
+    component_mass = prediction["mass_g"]
+    prediction["mass_g"] = mass_g
+    if component_mass is None:
+        prediction.update(dict.fromkeys(NUTRIENTS))
+        return "Не удалось распределить указанную массу между компонентами."
+    if component_mass == mass_g:
+        return None
+
+    scale = mass_g / component_mass
+    for field in NUTRIENTS:
+        if prediction[field] is not None:
+            prediction[field] = round(prediction[field] * scale, 3)
+    for item in ingredients:
+        for field in NUMERIC_FIELDS:
+            if item[field] is not None:
+                item[field] = round(item[field] * scale, 3)
+    if abs(component_mass - mass_g) > 1:
+        return "КБЖУ пересчитаны на указанную массу порции."
+    return None
+
+
 def estimate_photo(image_path: str | Path, *, mass_g: float | None = None) -> MealDraft:
     """Estimate a dish from a photo, optionally given its measured mass."""
     _validate_number(mass_g, "mass_g")
@@ -242,7 +300,12 @@ def estimate_photo(image_path: str | Path, *, mass_g: float | None = None) -> Me
         thinking_level=PHOTO_THINKING,
     )
     try:
-        if not isinstance(result, dict) or result.keys() - {"dish_name"} != {"status", "ingredients", "total", "uncertainties"}:
+        if not isinstance(result, dict) or result.keys() - {"dish_name"} != {
+            "status",
+            "ingredients",
+            "total",
+            "uncertainties",
+        }:
             raise ValueError("Некорректный формат ответа.")
         dish_name = result.get("dish_name")
         if dish_name is not None and (not isinstance(dish_name, str) or not dish_name.strip()):
@@ -251,52 +314,22 @@ def estimate_photo(image_path: str | Path, *, mass_g: float | None = None) -> Me
         if not isinstance(notes, list) or any(not isinstance(note, str) for note in notes):
             raise ValueError("Некорректное описание неопределенности.")
 
-        prediction = dict.fromkeys((*NUMERIC_FIELDS, "product"))
         ingredients = result["ingredients"]
         if result["status"] == "cannot_estimate" and ingredients == [] and result["total"] is None:
-            return MealDraft(prediction, source, notes=tuple(notes))
+            return MealDraft(_ingredient_totals([]), source, notes=tuple(notes))
         if result["status"] != "estimated" or not isinstance(ingredients, list) or not ingredients:
             raise ValueError("Для оценки нужен список ингредиентов.")
 
-        visible, assumed, parsed_ingredients = [], [], []
-        for ingredient in ingredients:
-            if not isinstance(ingredient, dict) or ingredient.keys() != {"name", "evidence", *NUMERIC_FIELDS}:
-                raise ValueError("Некорректный ингредиент.")
-            name = ingredient["name"]
-            if not isinstance(name, str) or not name.strip() or ingredient["evidence"] not in ("visible", "assumed"):
-                raise ValueError("Некорректное название или основание оценки ингредиента.")
-            for field in NUMERIC_FIELDS:
-                _validate_number(ingredient[field], field, allow_zero_mass=True)
-            cleaned_name = name.strip()
-            (visible if ingredient["evidence"] == "visible" else assumed).append(cleaned_name)
-            parsed_ingredients.append({**ingredient, "name": cleaned_name})
-
-        for field in NUMERIC_FIELDS:
-            values = [item[field] for item in parsed_ingredients if item[field] is not None]
-            if values:
-                prediction[field] = round(sum(values), 3) if field != "mass_g" else sum(values)
-        if prediction["mass_g"] == 0:
-            prediction["mass_g"] = None
-
+        parsed_ingredients, visible, assumed = _parse_ingredients(ingredients)
+        prediction = _ingredient_totals(parsed_ingredients)
         if mass_g is not None:
-            component_mass = prediction["mass_g"]
-            prediction["mass_g"] = mass_g
-            if component_mass is None:
-                prediction.update(dict.fromkeys(NUTRIENTS))
-                notes = ["Не удалось распределить указанную массу между компонентами.", *notes]
-            elif component_mass != mass_g:
-                scale = mass_g / component_mass
-                for field in NUTRIENTS:
-                    if prediction[field] is not None:
-                        prediction[field] = round(prediction[field] * scale, 3)
-                for item in parsed_ingredients:
-                    for field in NUMERIC_FIELDS:
-                        if item[field] is not None:
-                            item[field] = round(item[field] * scale, 3)
-                if abs(component_mass - mass_g) > 1:
-                    notes = ["КБЖУ пересчитаны на указанную массу порции.", *notes]
+            note = _apply_measured_mass(prediction, parsed_ingredients, mass_g)
+            if note:
+                notes = [note, *notes]
 
-        prediction["product"] = dish_name.strip() if dish_name else ", ".join(dict.fromkeys(visible or assumed))
+        prediction["product"] = (
+            dish_name.strip() if dish_name else ", ".join(dict.fromkeys(visible or assumed))
+        )
         if assumed:
             notes = [f"Предполагаемые компоненты · {', '.join(dict.fromkeys(assumed))}", *notes]
 

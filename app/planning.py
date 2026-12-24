@@ -1,9 +1,9 @@
 """Build and verify a draft seven-day menu."""
 
-from collections.abc import Callable
 import json
 import math
 import re
+from collections.abc import Callable
 
 from .catalog import read_catalog
 from .gemma import request_json
@@ -20,9 +20,52 @@ PEANUT_FREE = re.compile(
 NUT_MIX = re.compile(r"\b(?:смес[а-я]*|микс[а-я]*|ассорти)\b.*\bорех[а-я]*\b", re.IGNORECASE)
 _NO_EXCLUSIONS = {"нет", "нет ограничений", "без ограничений", "можно все"}
 
+_SPECIFIC_WALNUT = re.compile(r"\bгрецк\w*\s+орех\w*\b", re.IGNORECASE)
+_ALL_NUTS = re.compile(r"\b(?:орех[а-я]*|tree\s*nuts?)\b", re.IGNORECASE)
+
+# (trigger in user exclusions, item name stem pattern) for common allergens/groups.
+_EXCLUSION_GROUPS: tuple[tuple[re.Pattern[str], re.Pattern[str]], ...] = (
+    (re.compile(r"\b(?:молок\w*|молочн\w*|молочк\w*|лактоз\w*|dairy|lactose|milk)\b", re.IGNORECASE),
+     re.compile(r"\b(?:молок\w*|йогурт\w*|кефир\w*|творог\w*|сыр\w*|фет\w*|сметан\w*|сливк\w*|milk|yogurt|kefir|cheese|feta)\b", re.IGNORECASE)),
+    (re.compile(r"\b(?:глютен\w*|пшениц\w*|пшеничн\w*|gluten|wheat)\b", re.IGNORECASE),
+     re.compile(r"\b(?:пшеничн\w*|макарон\w*|хлеб\w*|лепешк\w*|булгур\w*|перловк\w*|ржан\w*|wheat|pasta|bread|bulgur|barley|rye)\b", re.IGNORECASE)),
+    (re.compile(r"\b(?:рыб\w*|морепродукт\w*|fish|seafood)\b", re.IGNORECASE),
+     re.compile(r"\b(?:рыб\w*|лосос\w*|треск\w*|тунец|тунц\w*|семг\w*|форел\w*|хек\w*|креветк\w*|кальмар\w*|salmon|cod|tuna|fish)\b", re.IGNORECASE)),
+    (re.compile(r"\b(?:яйц\w*|яиц\w*|eggs?)\b", re.IGNORECASE),
+     re.compile(r"\b(?:яйц\w*|яичн\w*|омлет\w*|eggs?)\b", re.IGNORECASE)),
+    (re.compile(r"\b(?:соя|соев\w*|soy)\b", re.IGNORECASE),
+     re.compile(r"\b(?:тофу|соев\w*|tofu|soy)\b", re.IGNORECASE)),
+    (re.compile(r"\b(?:куриц\w*|курин\w*|курочк\w*|chicken)\b", re.IGNORECASE),
+     re.compile(r"\b(?:куриц\w*|курин\w*|chicken)\b", re.IGNORECASE)),
+    (re.compile(r"\b(?:индейк\w*|индейч\w*|turkey)\b", re.IGNORECASE),
+     re.compile(r"\b(?:индейк\w*|индейч\w*|turkey)\b", re.IGNORECASE)),
+    (re.compile(r"\b(?:говядин\w*|телятин\w*|beef)\b", re.IGNORECASE),
+     re.compile(r"\b(?:говядин\w*|телятин\w*|beef)\b", re.IGNORECASE)),
+    (re.compile(r"\b(?:гриб\w*|шампиньон\w*|mushrooms?)\b", re.IGNORECASE),
+     re.compile(r"\b(?:гриб\w*|шампиньон\w*|mushrooms?)\b", re.IGNORECASE)),
+    (_SPECIFIC_WALNUT, _SPECIFIC_WALNUT),
+    (re.compile(r"\bwalnuts?\b", re.IGNORECASE), _SPECIFIC_WALNUT),
+    (re.compile(r"\b(?:миндал\w*|almonds?)\b", re.IGNORECASE),
+     re.compile(r"\b(?:миндал\w*|almonds?)\b", re.IGNORECASE)),
+)
+_ALL_NUTS_ITEMS = re.compile(r"\b(?:грецк\w*|миндал\w*|фундук\w*|кешью|фисташк\w*|орех\w*|walnuts?|almonds?)\b", re.IGNORECASE)
+
 
 def _norm(text: str) -> str:
     return " ".join(text.casefold().replace("ё", "е").split())
+
+
+def merge_exclusions(saved: str, additional: str) -> str:
+    """A weekly request may add restrictions but cannot remove profile restrictions."""
+    if not isinstance(additional, str):
+        raise ValueError("Перечисли исключения текстом.")
+    items = {}
+    for value in (saved, additional):
+        for item in value.split(","):
+            key = _norm(item)
+            if key and key != "-" and key not in _NO_EXCLUSIONS:
+                items.setdefault(key, item.strip())
+    return ", ".join(items.values())
 
 
 def _is_finite_number(value: object) -> bool:
@@ -34,12 +77,17 @@ def _prefilter_exclusions(items: dict[str, dict], exclusions: str) -> set[str]:
         return set()
     normalized = _norm(exclusions)
     exclude_peanuts = PEANUT.search(exclusions) is not None
+    active_patterns = [
+        item_rx for trigger_rx, item_rx in _EXCLUSION_GROUPS if trigger_rx.search(normalized)
+    ]
+    if _ALL_NUTS.search(_SPECIFIC_WALNUT.sub("", normalized)):
+        active_patterns.append(_ALL_NUTS_ITEMS)
     matched = set()
     for food_id, item in items.items():
         name_norm = _norm(item["name"])
-        if re.search(r"\b" + re.escape(name_norm) + r"\b", normalized):
-            matched.add(food_id)
-        elif exclude_peanuts and PEANUT.search(PEANUT_FREE.sub("", item["name"])):
+        exact_match = re.search(r"\b" + re.escape(name_norm) + r"\b", normalized)
+        contains_peanut = exclude_peanuts and PEANUT.search(PEANUT_FREE.sub("", item["name"]))
+        if exact_match or contains_peanut or any(rx.search(name_norm) for rx in active_patterns):
             matched.add(food_id)
     return matched
 
@@ -196,6 +244,28 @@ def _sum_day_nutrition(entries: list[dict]) -> tuple[dict[str, float], dict[str,
     return totals, meal_kcal
 
 
+def _day_loss(
+    totals: dict[str, float],
+    meal_kcal: dict[str, float],
+    targets: dict[str, int],
+    adjustable: list[dict],
+) -> float:
+    """Prioritize daily calories, then penalize macro, meal and portion deviations."""
+    target_kcal = max(targets["calories_kcal"], 1)
+    cal_err = ((totals["calories_kcal"] - targets["calories_kcal"]) / target_kcal) ** 2
+    macro_err = sum(
+        ((totals[n] - targets[n]) / max(targets[n], 1)) ** 2 for n in ("protein_g", "fat_g", "carbs_g")
+    )
+    meal_err = sum(
+        ((meal_kcal[m] - targets["calories_kcal"] * share) / target_kcal) ** 2
+        for m, share in _MEAL_CALORIE_SHARES.items()
+    )
+    portion_err = sum(
+        ((entry["grams"] - entry["base_g"]) / max(entry["base_g"], 1)) ** 2 for entry in adjustable
+    ) / len(adjustable)
+    return cal_err + 0.15 * macro_err + 0.12 * meal_err + 0.04 * portion_err
+
+
 def _fit_day_grams(entries: list[dict], targets: dict[str, int]) -> None:
     """Adjust missing portion weights in-place to match daily calorie, macro, and meal-balance targets."""
     adjustable = [entry for entry in entries if entry["grams"] is None]
@@ -221,25 +291,8 @@ def _fit_day_grams(entries: list[dict], targets: dict[str, int]) -> None:
             entry["grams"] = min(max(scaled, entry["min_g"]), entry["max_g"])
         totals, meal_kcal = _sum_day_nutrition(entries)
 
-    target_kcal = max(targets["calories_kcal"], 1)
-
-    def loss(cur: dict[str, float], cur_meals: dict[str, float]) -> float:
-        cal_err = ((cur["calories_kcal"] - targets["calories_kcal"]) / target_kcal) ** 2
-        macro_err = sum(
-            ((cur[n] - targets[n]) / max(targets[n], 1)) ** 2
-            for n in ("protein_g", "fat_g", "carbs_g")
-        )
-        meal_err = sum(
-            ((cur_meals[m] - targets["calories_kcal"] * share) / target_kcal) ** 2
-            for m, share in _MEAL_CALORIE_SHARES.items()
-        )
-        portion_err = sum(
-            ((entry["grams"] - entry["base_g"]) / max(entry["base_g"], 1)) ** 2
-            for entry in adjustable
-        ) / len(adjustable)
-        return cal_err + 0.15 * macro_err + 0.12 * meal_err + 0.04 * portion_err
-
-    best_loss = loss(totals, meal_kcal)
+    best_loss = _day_loss(totals, meal_kcal, targets, adjustable)
+    # Try both directions for each portion, starting with coarse steps.
     for step in (25.0, 10.0, 5.0):
         for _ in range(15):
             improved = False
@@ -256,10 +309,9 @@ def _fit_day_grams(entries: list[dict], targets: dict[str, int]) -> None:
                     cand_totals = {n: totals[n] + per[n] * actual_delta / 100 for n in NUTRIENTS}
                     cand_meals = dict(meal_kcal)
                     cand_meals[meal] += per["calories_kcal"] * actual_delta / 100
-                    prev_g = entry["grams"]
                     entry["grams"] = cand_g
-                    cand_loss = loss(cand_totals, cand_meals)
-                    entry["grams"] = prev_g
+                    cand_loss = _day_loss(cand_totals, cand_meals, targets, adjustable)
+                    entry["grams"] = cur_g
                     if cand_loss + 1e-12 < best_loss:
                         best_loss = cand_loss
                         best_cand = (cand_g, cand_totals, cand_meals)
@@ -270,14 +322,12 @@ def _fit_day_grams(entries: list[dict], targets: dict[str, int]) -> None:
                 break
 
 
-def _calculate_day(
+def _parse_day(
     day: object,
     options: dict[str, dict],
-    targets: dict[str, int],
     known_items: dict[str, dict],
-    weekday: str,
     aliases: dict[str, str] | None = None,
-) -> dict:
+) -> list[dict]:
     if not isinstance(day, dict) or day.keys() != set(MEALS):
         raise ValueError("Каждый день должен содержать завтрак, обед и ужин.")
 
@@ -308,13 +358,22 @@ def _calculate_day(
 
             parsed_entries.append({"meal": meal, "food_id": food_id, "item": item, "grams": grams})
 
-    _fit_day_grams(parsed_entries, targets)
+    return parsed_entries
+
+
+def _calculate_day(
+    entries: list[dict],
+    targets: dict[str, int],
+    weekday: str,
+) -> dict:
+    """Fit the missing weights, then calculate totals from the displayed portions."""
+    _fit_day_grams(entries, targets)
 
     meals: dict[str, list[dict]] = {meal: [] for meal in MEALS}
     meal_subtotals: dict[str, dict[str, float]] = {meal: dict.fromkeys(NUTRIENTS, 0.0) for meal in MEALS}
     totals = dict.fromkeys(NUTRIENTS, 0.0)
 
-    for entry in parsed_entries:
+    for entry in entries:
         meal = entry["meal"]
         food_id = entry["food_id"]
         item = entry["item"]
@@ -461,10 +520,10 @@ def plan_week_from_targets(
         allowed = _allowed_items(known_items, excluded | resolved)
         if not allowed:
             raise ValueError("После исключений не осталось блюд для меню.")
-        days = [
-            _calculate_day(day, allowed, targets, known_items, weekday, aliases)
-            for weekday, day in _ordered_days(result["days"])
-        ]
+        days = []
+        for weekday, day in _ordered_days(result["days"]):
+            entries = _parse_day(day, allowed, known_items, aliases)
+            days.append(_calculate_day(entries, targets, weekday))
     except ValueError as error:
         raise RuntimeError(f"Не удалось проверить меню. {error}") from error
 
