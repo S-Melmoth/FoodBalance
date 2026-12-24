@@ -11,8 +11,8 @@ from .history import get_daily_summary, get_plans, get_profile, get_saved_target
 from .nutrition import Activity, Goal, Questionnaire, Sex, daily_targets
 from .planning import merge_exclusions, plan_week_from_targets
 from .recognition import describe_meal, draft_from_label, estimate_photo, read_label
-from .references import lookup_guidelines
-from .workouts import build_workout_entry, list_workout_activities
+from .references import list_workout_activities, lookup_guidelines
+from .workouts import build_workout_entry
 
 
 @dataclass(frozen=True)
@@ -35,7 +35,9 @@ def _preference(raw: object, saved: str) -> str:
     """A missing field keeps the saved value. A dash explicitly clears it."""
     if raw is None:
         return saved
-    text = str(raw).strip()
+    if not isinstance(raw, str):
+        raise ValueError("Укажи предпочтения и исключения текстом.")
+    text = raw.strip()
     return "" if text == "-" else text
 
 
@@ -202,14 +204,13 @@ def _draft_workout(args: dict, ctx: ToolContext) -> ToolResult:
     duration = args.get("duration_min")
     if not _is_finite_number(duration):
         raise ValueError("Укажи длительность тренировки в минутах (duration_min).")
-    notes_text = str(args.get("notes") or "")
-    workout = build_workout_entry(activity_id, float(duration), profile.weight_kg, notes=notes_text)
+    workout = build_workout_entry(
+        activity_id, float(duration), profile.weight_kg, description=args.get("description", "")
+    )
     pending: Draft = {
         "kind": "workout",
         "payload": workout,
-        "notes": [
-            f"Расход рассчитан по весу из профиля ({profile.weight_kg:g} кг) и MET (Compendium of Physical Activities)."
-        ],
+        "notes": [f"Примерный расход рассчитан по весу из профиля ({profile.weight_kg:g} кг)."],
     }
     return {"draft_created": True, "pending_kind": "workout", "workout": workout}, pending
 

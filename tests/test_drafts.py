@@ -63,8 +63,7 @@ class DraftTests(TestCase):
     def test_two_writes_in_one_response_keep_first_draft(self):
         result = self.turn({"tool_calls": self.meal["tool_calls"] + self.walk["tool_calls"]})
         self.assertIn("один черновик", result["reply"])
-        self.assertFalse(result["tool_calls"][1]["ok"])
-        self.assertEqual(result["tool_calls"][1]["result"]["code"], "pending_draft")
+        self.assertEqual([call["tool"] for call in result["tool_calls"]], ["preview_meal"])
         self.assertEqual(self.pending()["kind"], "meal")
         confirm_pending_action("u", db_path=self.db)
         self.assertEqual(len(get_history("u", db_path=self.db)), 1)
@@ -74,14 +73,24 @@ class DraftTests(TestCase):
         first = self.turn(self.meal)["pending_action"]
         second = self.turn(self.walk)
         self.assertFalse(second["tool_calls"][0]["ok"])
+        self.assertEqual(second["tool_calls"][0]["result"]["code"], "pending_draft")
         self.assertEqual(first, self.pending())
 
-    def test_failed_second_model_call_leaves_no_draft_or_messages(self):
+    def test_meal_reply_uses_draft_without_another_model_call(self):
+        with patch("app.agent.request_agent_step", side_effect=[self.meal]) as model:
+            result = chat_turn("u", "Запиши яблоко", db_path=self.db)
+        model.assert_called_once()
+        self.assertIn("Яблоко (100 г, 52 ккал)", result["reply"])
+        self.assertIn("Подтвердить", result["reply"])
+        self.assertEqual(self.pending(), result["pending_action"])
+        self.assertEqual(get_history("u", db_path=self.db), [])
+
+    def test_failed_model_call_after_read_leaves_no_messages(self):
         with (
-            patch("app.agent.request_agent_step", side_effect=[self.meal, RuntimeError("offline")]),
+            patch("app.agent.request_agent_step", side_effect=[step("get_user_state"), RuntimeError("offline")]),
             self.assertRaises(RuntimeError),
         ):
-            chat_turn("u", "Запиши яблоко", db_path=self.db)
+            chat_turn("u", "Мой баланс", db_path=self.db)
         self.assertIsNone(self.pending())
         self.assertEqual(get_chat_messages("u", db_path=self.db), [])
 
@@ -98,6 +107,18 @@ class DraftTests(TestCase):
             self.turn(self.meal)
         self.assertIsNone(self.pending())
         self.assertEqual(get_chat_messages("u", db_path=self.db), [])
+
+    @patch("app.workouts.request_json", return_value={"kind": "cardio", "met": 4.5})
+    def test_custom_workout_is_estimated_once_before_confirmation(self, estimate):
+        save_profile("u", self.profile, db_path=self.db)
+        result = self.turn(step("draft_workout", description="Бадминтон", duration_min=40))
+        self.assertIn("240 ккал", result["reply"])
+        self.assertEqual(get_workouts("u", db_path=self.db), [])
+        confirm_pending_action("u", db_path=self.db)
+        saved = get_workouts("u", db_path=self.db)[0]
+        self.assertEqual(saved["activity_name"], "Бадминтон")
+        self.assertEqual(saved["estimated_kcal"], 240)
+        estimate.assert_called_once()
 
     def test_parallel_confirmations_save_once(self):
         draft = self.turn(self.meal)["pending_action"]
@@ -179,10 +200,22 @@ class DraftTests(TestCase):
         self.assertEqual(get_profile("u", db_path=self.db), profile)
         self.assertEqual(get_plans("u", db_path=self.db)[0]["payload"]["food_exclusions"], "молоко, рыба")
 
+    def test_changed_targets_prevent_saving_stale_week(self):
+        targets = daily_targets(self.profile)
+        save_plan("u", "targets", {"daily_targets": targets}, db_path=self.db)
+        with patch("app.tools.plan_week_from_targets", return_value={"days": [], "daily_targets": targets}):
+            self.turn(step("draft_week_plan"))
+        changed = daily_targets(replace(self.profile, goal="gain"))
+        save_plan("u", "targets", {"daily_targets": changed}, db_path=self.db)
+        with self.assertRaisesRegex(ValueError, "Цели изменились"):
+            confirm_pending_action("u", db_path=self.db)
+        self.assertEqual(self.pending()["kind"], "week_plan")
+        self.assertFalse(any(plan["kind"] == "week" for plan in get_plans("u", db_path=self.db)))
+
     def test_profile_changes_can_invalidate_an_unconfirmed_week(self):
         save_profile("u", self.profile, db_path=self.db)
         save_plan("u", "targets", {"daily_targets": daily_targets(self.profile)}, db_path=self.db)
-        with patch("app.tools.plan_week_from_targets", return_value={"days": []}):
+        with patch("app.tools.plan_week_from_targets", return_value={"days": [], "daily_targets": daily_targets(self.profile)}):
             self.turn(step("draft_week_plan"))
         save_profile("u", replace(self.profile, food_exclusions="яйца"), db_path=self.db)
         with self.assertRaisesRegex(ValueError, "Исключения"):

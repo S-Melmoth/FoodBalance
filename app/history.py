@@ -15,7 +15,21 @@ DB_PATH = Path(__file__).resolve().parent.parent / "foodbalance.sqlite3"
 Database = str | Path | sqlite3.Connection
 DEFAULT_TZ = "Europe/Moscow"
 
-SCHEMA = """
+WORKOUT_TABLE = """CREATE TABLE IF NOT EXISTS workouts (
+    user_id TEXT NOT NULL,
+    workout_id TEXT NOT NULL,
+    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+    kind TEXT NOT NULL CHECK (kind IN ('cardio', 'strength')),
+    activity_id TEXT NOT NULL,
+    activity_name TEXT NOT NULL,
+    duration_min REAL NOT NULL,
+    estimated_kcal REAL NOT NULL,
+    PRIMARY KEY (user_id, workout_id)
+);"""
+WORKOUT_INDEX = """CREATE INDEX IF NOT EXISTS workouts_by_user_time
+    ON workouts (user_id, created_at DESC);"""
+
+SCHEMA = f"""
 CREATE TABLE IF NOT EXISTS food_history (
     user_id TEXT NOT NULL,
     entry_id TEXT NOT NULL,
@@ -51,20 +65,8 @@ CREATE TABLE IF NOT EXISTS user_profiles (
     food_preferences TEXT NOT NULL DEFAULT '',
     food_exclusions TEXT NOT NULL DEFAULT ''
 );
-CREATE TABLE IF NOT EXISTS workouts (
-    user_id TEXT NOT NULL,
-    workout_id TEXT NOT NULL,
-    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
-    kind TEXT NOT NULL CHECK (kind IN ('cardio', 'strength')),
-    activity_id TEXT NOT NULL,
-    activity_name TEXT NOT NULL,
-    duration_min REAL NOT NULL,
-    estimated_kcal REAL NOT NULL,
-    notes TEXT NOT NULL DEFAULT '',
-    PRIMARY KEY (user_id, workout_id)
-);
-CREATE INDEX IF NOT EXISTS workouts_by_user_time
-    ON workouts (user_id, created_at DESC);
+{WORKOUT_TABLE}
+{WORKOUT_INDEX}
 CREATE TABLE IF NOT EXISTS chat_sessions (
     user_id TEXT NOT NULL,
     session_id TEXT NOT NULL,
@@ -92,38 +94,23 @@ def _db_exists(db_path: Database) -> bool:
     return isinstance(db_path, sqlite3.Connection) or Path(db_path).expanduser().is_file()
 
 
-def _migrate_workouts_pk(connection: sqlite3.Connection) -> None:
-    """Upgrade legacy workouts table with global PK (workout_id) to (user_id, workout_id)."""
-    pk_cols = {
-        row["name"]: row["pk"]
-        for row in connection.execute("PRAGMA table_info(workouts)").fetchall()
-    }
-    if pk_cols.get("workout_id") == 1 and not pk_cols.get("user_id"):
-        connection.executescript(
-            """ALTER TABLE workouts RENAME TO workouts_legacy;
-            CREATE TABLE workouts (
-                user_id TEXT NOT NULL,
-                workout_id TEXT NOT NULL,
-                created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
-                kind TEXT NOT NULL CHECK (kind IN ('cardio', 'strength')),
-                activity_id TEXT NOT NULL,
-                activity_name TEXT NOT NULL,
-                duration_min REAL NOT NULL,
-                estimated_kcal REAL NOT NULL,
-                notes TEXT NOT NULL DEFAULT '',
-                PRIMARY KEY (user_id, workout_id)
-            );
-            INSERT INTO workouts (
-                user_id, workout_id, created_at, kind, activity_id,
-                activity_name, duration_min, estimated_kcal, notes
-            ) SELECT
-                user_id, workout_id, created_at, kind, activity_id,
-                activity_name, duration_min, estimated_kcal, notes
-            FROM workouts_legacy;
-            DROP TABLE workouts_legacy;
-            CREATE INDEX IF NOT EXISTS workouts_by_user_time
-                ON workouts (user_id, created_at DESC);"""
-        )
+def _migrate_workouts_table(connection: sqlite3.Connection) -> None:
+    """Replace the old global workout ID with a per-user key, keeping legacy notes."""
+    columns = {row["name"]: row["pk"] for row in connection.execute("PRAGMA table_info(workouts)")}
+    if columns.get("user_id") or columns.get("workout_id") != 1:
+        return
+
+    with connection:
+        connection.execute("BEGIN IMMEDIATE")
+        connection.execute("ALTER TABLE workouts RENAME TO workouts_legacy")
+        connection.execute(WORKOUT_TABLE)
+        fields = "user_id, workout_id, created_at, kind, activity_id, activity_name, duration_min, estimated_kcal"
+        if "notes" in columns:
+            connection.execute("ALTER TABLE workouts ADD COLUMN notes TEXT NOT NULL DEFAULT ''")
+            fields += ", notes"
+        connection.execute(f"INSERT INTO workouts ({fields}) SELECT {fields} FROM workouts_legacy")
+        connection.execute("DROP TABLE workouts_legacy")
+        connection.execute(WORKOUT_INDEX)
 
 
 def _migrate_chat_sessions_summary(connection: sqlite3.Connection) -> None:
@@ -143,7 +130,7 @@ def _open_history(db_path: Database):
     with closing(sqlite3.connect(Path(db_path).expanduser())) as connection, connection:
         connection.row_factory = sqlite3.Row
         connection.executescript(SCHEMA)
-        _migrate_workouts_pk(connection)
+        _migrate_workouts_table(connection)
         _migrate_chat_sessions_summary(connection)
         yield connection
 
@@ -238,7 +225,7 @@ def get_daily_summary(
             entries = [dict(row) for row in rows]
             workout_rows = connection.execute(
                 """SELECT workout_id, created_at, kind, activity_id, activity_name,
-                    duration_min, estimated_kcal, notes
+                    duration_min, estimated_kcal
                 FROM workouts
                 WHERE user_id = ? AND created_at >= ? AND created_at < ?
                 ORDER BY created_at ASC, rowid ASC""",
@@ -389,8 +376,8 @@ def save_workout(
         connection.execute(
             """INSERT INTO workouts (
                 workout_id, user_id, kind, activity_id, activity_name,
-                duration_min, estimated_kcal, notes
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                duration_min, estimated_kcal
+            ) VALUES (?, ?, ?, ?, ?, ?, ?)
             ON CONFLICT (user_id, workout_id) DO NOTHING""",
             (
                 workout_id,
@@ -400,7 +387,6 @@ def save_workout(
                 str(workout["activity_name"]),
                 float(workout["duration_min"]),
                 float(workout["estimated_kcal"]),
-                str(workout.get("notes", "")),
             ),
         )
     return workout_id
@@ -416,7 +402,7 @@ def get_workouts(
     with _open_history(db_path) as connection:
         rows = connection.execute(
             """SELECT workout_id, created_at, kind, activity_id, activity_name,
-                duration_min, estimated_kcal, notes
+                duration_min, estimated_kcal
             FROM workouts WHERE user_id = ?
             ORDER BY created_at DESC, rowid DESC LIMIT ?""",
             (str(user_id), limit),

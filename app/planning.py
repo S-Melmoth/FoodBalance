@@ -57,7 +57,7 @@ def _norm(text: str) -> str:
 
 def merge_exclusions(saved: str, additional: str) -> str:
     """A weekly request may add restrictions but cannot remove profile restrictions."""
-    if not isinstance(additional, str):
+    if not isinstance(saved, str) or not isinstance(additional, str):
         raise ValueError("Перечисли исключения текстом.")
     items = {}
     for value in (saved, additional):

@@ -24,6 +24,7 @@ from .history import (
 )
 from .prompts import AGENT_SYSTEM_PROMPT, AGENT_TOOLS, SUMMARY_PROMPT, SUMMARY_SCHEMA
 from .tools import ToolContext, execute_tool
+from .workouts import parse_workout
 
 MAX_STEPS = 5
 HISTORY_LIMIT = 100
@@ -67,12 +68,14 @@ class ChatHistory:
     summarize_through: int | None = None
 
 
-def _prepare_history(user_id: str, session_id: str, db_path: str | Path) -> ChatHistory:
+def _prepare_history(user_id: str, session_id: str, db_path: str | Path, *, summarize: bool = True) -> ChatHistory:
     """Keep the latest HISTORY_LIMIT messages verbatim and fold older ones into a summary."""
     summary, through_rowid = get_chat_summary(user_id, session_id=session_id, db_path=db_path)
     unsummarized = get_unsummarized_chat_messages(
         user_id, session_id=session_id, after_rowid=through_rowid, db_path=db_path
     )
+    if not summarize:
+        return ChatHistory(summary, unsummarized[-1:])
     if len(unsummarized) <= HISTORY_LIMIT + SUMMARY_BATCH_SIZE:
         return ChatHistory(summary, unsummarized)
 
@@ -149,6 +152,13 @@ def _call_tool(call: dict, ctx: ToolContext, pending: Draft | None) -> tuple[Too
     return trace, draft
 
 
+def _draft_reply(draft: Draft) -> str:
+    data = draft["payload"]
+    if draft["kind"] == "meal" and data["mass_g"] is None:
+        return f"Уточни массу в граммах для записи «{data['product']}»."
+    return f"{format_pending_summary(draft)}. Подтвердить сохранение?"
+
+
 def _run_agent(
     messages: list[dict],
     respond: Callable[[list[dict]], object],
@@ -170,7 +180,7 @@ def _run_agent(
             return content, pending
 
         messages.append({"role": "assistant", "content": content, "tool_calls": calls})
-        for call in calls:
+        for index, call in enumerate(calls):
             if not isinstance(call, dict) or not isinstance(call.get("name"), str):
                 raise RuntimeError("Агент вернул некорректный вызов инструмента.")
             if not call.get("id"):
@@ -193,7 +203,10 @@ def _run_agent(
                     "Подтверди или отмени его, затем отправь следующий запрос."
                 ), pending
             if draft:
-                pending = draft
+                reply = _draft_reply(draft)
+                if index + 1 < len(calls):
+                    reply += " Подготовлен один черновик. Остальные действия запроси отдельно."
+                return reply, draft
             messages.append(
                 {
                     "role": "tool",
@@ -288,21 +301,31 @@ def chat_turn(
         return _blocked_turn(ctx, session_id, checked_in, guard_events)
 
     user_text = checked_in.text
-    history = _prepare_history(uid, session_id, db_path)
+    workout = parse_workout(user_text) if image_path is None else None
+    history = _prepare_history(uid, session_id, db_path, summarize=workout is None)
     pending_action = get_pending_action(uid, session_id=session_id, db_path=db_path)
-
-    messages, saved_user_text = _build_messages(history.messages, user_text, ctx)
-    system_prompt = _system_prompt(history.summary, pending_action)
     tool_trace: list[ToolCall] = []
 
-    def model_step(messages: list[dict]) -> dict:
-        return request_agent_step(messages, AGENT_TOOLS, system_instruction=system_prompt)
+    if workout:
+        saved_user_text = user_text
+        call = {"id": "local_workout", "name": "draft_workout", "arguments": workout}
+        item, draft = _call_tool(call, ctx, pending_action)
+        tool_trace.append(item)
+        if draft:
+            reply = _draft_reply(draft)
+        else:
+            draft = pending_action
+            reply = item["result"]["error"]
+    else:
+        messages, saved_user_text = _build_messages(history.messages, user_text, ctx)
+        system_prompt = _system_prompt(history.summary, pending_action)
 
-    reply, draft = _run_agent(messages, respond or model_step, ctx, pending_action, tool_trace, guard_events)
-    if draft and draft != pending_action and draft["kind"] == "meal" and draft["payload"]["mass_g"] is None:
-        reply = f"Уточни массу в граммах для записи «{draft['payload']['product']}»."
-    elif not reply:
-        reply = f"{format_pending_summary(draft)}. Подтвердить сохранение?" if draft else "Уточни запрос."
+        def model_step(messages: list[dict]) -> dict:
+            return request_agent_step(messages, AGENT_TOOLS, system_instruction=system_prompt)
+
+        reply, draft = _run_agent(messages, respond or model_step, ctx, pending_action, tool_trace, guard_events)
+        if not reply:
+            reply = _draft_reply(draft) if draft else "Уточни запрос."
 
     checked_out = check_output(reply)
     if not checked_out.allowed:

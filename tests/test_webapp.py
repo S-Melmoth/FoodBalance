@@ -104,6 +104,9 @@ class WebappTests(TestCase):
         self.assertEqual(status, 200)
         self.assertIn('data-view="chat"', html)
         self.assertIn("/api/week/save", html)
+        self.assertNotIn("Справочник нагрузок", html)
+        self.assertNotIn('name="activity_id"', html)
+        self.assertNotIn("wklist", html)
 
         status, wk_raw = self._get("/api/workouts")
         self.assertEqual(status, 200)
@@ -112,6 +115,11 @@ class WebappTests(TestCase):
         status, ch_raw = self._get("/api/chat")
         self.assertEqual(status, 200)
         self.assertEqual(json.loads(ch_raw)["messages"], [])
+
+        with patch.object(webapp, "get_plans", return_value=[{"kind": "targets", "payload": {}}, {"kind": "week", "payload": self.plan}]):
+            status, pl_raw = self._get("/api/plans")
+        self.assertEqual(status, 200)
+        self.assertEqual(len(json.loads(pl_raw)["plans"]), 1)
 
     def test_week_endpoint_returns_draft_and_saves_only_via_week_save(self):
         status, data = self._post_json("/api/week", {"food_preferences": "рис", "food_exclusions": "рыба"})
@@ -127,6 +135,12 @@ class WebappTests(TestCase):
         self.assertEqual(week["payload"]["food_exclusions"], "арахис, рыба")
         self.assertEqual(week["payload"]["food_preferences"], "рис")
         self.assertEqual(get_profile("local", db_path=self.db), self.profile)
+
+    def test_invalid_week_fields_do_not_write_a_plan(self):
+        for fields in ({"food_exclusions": ["молоко"]}, {"daily_targets": None}):
+            status, _ = self._post_json("/api/week/save", {"plan": {**self.plan, **fields}})
+            self.assertEqual(status, 400)
+        self.assertEqual(len(get_plans("local", db_path=self.db)), 1)
 
     def test_profile_change_invalidates_week(self):
         _, data = self._post_json("/api/week", {"food_exclusions": ""})
@@ -167,6 +181,47 @@ class WebappTests(TestCase):
         self.assertIsNone(data["prediction"]["mass_g"])
         self.assertEqual(data["bases"], [{"mass_g": 100, "nutrients": basis.nutrients}])
 
+    @patch("app.workouts.request_json")
+    def test_workout_estimates_only_unknown_descriptions(self, estimate):
+        url = "/api/workouts"
+        status, data = self._post_json(url, {"description": "Бегал трусцой", "duration_min": 30})
+        self.assertEqual(status, 200)
+        self.assertEqual(data["workout"]["activity_id"], "jogging")
+        self.assertEqual(data["workout"]["estimated_kcal"], 280)
+        estimate.assert_not_called()
+
+        estimate.return_value = {"kind": "cardio", "met": 4.5}
+        custom = {"description": "Бадминтон", "duration_min": 40}
+        status, data = self._post_json(url, custom)
+        self.assertEqual(status, 200)
+        estimate.assert_called_once()
+        self.assertEqual(json.loads(estimate.call_args.args[0]), {"description": "Бадминтон", "duration_min": 40})
+        self.assertEqual(data["workout"]["activity_name"], custom["description"])
+        self.assertEqual(data["workout"]["activity_id"], "custom")
+        self.assertEqual(data["workout"]["estimated_kcal"], 210)
+        self.assertEqual(len(self.saved_workouts), 2)
+
+    @patch("app.workouts.request_json")
+    def test_invalid_workout_or_failed_estimate_is_not_saved(self, estimate):
+        url = "/api/workouts"
+        for description, duration in [("  ", 30), ("Бадминтон", 0), ("Бадминтон", 601), ("Бадминтон", True)]:
+            status, _ = self._post_json(url, {"description": description, "duration_min": duration})
+            self.assertEqual(status, 400)
+        estimate.assert_not_called()
+        entry = {"description": "Что-то делал", "duration_min": 30}
+        estimate.return_value = {"kind": "unknown", "met": 0}
+        status, data = self._post_json(url, entry)
+        self.assertEqual(status, 400)
+        self.assertIn("Уточни", data["error"])
+        for invalid in [None, True, float("nan"), -1, 1000]:
+            estimate.return_value = {"kind": "cardio", "met": invalid}
+            status, _ = self._post_json(url, entry)
+            self.assertEqual(status, 502)
+        estimate.side_effect = RuntimeError("Сервис недоступен.")
+        status, _ = self._post_json(url, entry)
+        self.assertEqual(status, 502)
+        self.assertFalse(self.saved_workouts)
+
     def test_profile_and_workouts_validation_errors_are_russian(self):
         status, err = self._post_json("/api/profile", b"{invalid")
         self.assertEqual(status, 400)
@@ -187,7 +242,7 @@ class WebappTests(TestCase):
         self.assertIn("корректные числа", err["error"])
 
         status, created = self._post_json(
-            "/api/workouts", {"activity_id": "jogging", "duration_min": 30, "notes": "парк"}
+            "/api/workouts", {"activity_id": "jogging", "duration_min": 30}
         )
         self.assertEqual(status, 200)
         self.assertEqual(created["workout"]["estimated_kcal"], 280.0)

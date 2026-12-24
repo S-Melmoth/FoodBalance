@@ -28,9 +28,14 @@ class NutritionTests(TestCase):
         active = replace(self.answers, activity="moderate")
         self.assertGreater(daily_targets(active)["calories_kcal"], 1951)
 
+    def test_supported_age_boundaries(self):
+        for age in (18, 78):
+            self.assertGreater(daily_targets(replace(self.answers, age_years=age))["calories_kcal"], 0)
+
     def test_invalid_questionnaire(self):
         for answers in (
             replace(self.answers, age_years=17),
+            replace(self.answers, age_years=79),
             replace(self.answers, height_cm=0),
             replace(self.answers, weight_kg=float("nan")),
             replace(self.answers, weight_kg=45, goal="lose"),

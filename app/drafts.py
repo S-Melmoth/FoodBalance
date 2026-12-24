@@ -10,6 +10,7 @@ from .history import (
     append_chat_message,
     get_pending_action,
     get_profile,
+    get_saved_targets,
     save_plan,
     save_prediction,
     save_profile,
@@ -51,13 +52,18 @@ def format_pending_summary(action: Draft | None) -> str:
         name = data.get("product") or "Без названия"
         mass = f"{data['mass_g']:g} г" if data.get("mass_g") is not None else "масса не указана"
         kcal = f"{round(data['calories_kcal'])} ккал" if data.get("calories_kcal") is not None else "ккал —"
-        return f"Запись в дневник: {name} ({mass}, {kcal})"
+        summary = f"Запись в дневник: {name} ({mass}, {kcal})"
+        macros = [data.get(key) for key in ("protein_g", "fat_g", "carbs_g")]
+        if any(value is not None for value in macros):
+            summary += ". Б/Ж/У, г: " + " / ".join(f"{v:g}" if v is not None else "—" for v in macros)
+        return summary
     if kind == "targets":
         t = data.get("daily_targets") or {}
         profile = data.get("profile", {})
         return (
             f"Профиль и дневные цели: {t.get('calories_kcal', '—')} ккал "
             f"(Б {t.get('protein_g', '—')} / Ж {t.get('fat_g', '—')} / У {t.get('carbs_g', '—')} г). "
+            f"Предпочтения: {profile.get('food_preferences') or 'нет'}. "
             f"Исключения: {profile.get('food_exclusions') or 'нет'}"
         )
     if kind == "week_plan":
@@ -93,7 +99,13 @@ def save_targets(
     return save_plan(user_id, "targets", {"daily_targets": targets}, db_path=db)
 
 
-def save_week(db: sqlite3.Connection, user_id: str, plan: dict) -> str:
+def save_week(db: sqlite3.Connection, user_id: str, plan: dict, *, first_week: bool = False) -> str:
+    # The CLI can collect the first questionnaire and menu in a single transaction.
+    if not isinstance(plan.get("daily_targets"), dict):
+        raise ValueError("В меню отсутствуют дневные цели.")
+    expected_targets = None if first_week else plan["daily_targets"]
+    if get_saved_targets(user_id, db_path=db) != expected_targets:
+        raise ValueError("Цели изменились. Составь меню заново.")
     profile = get_profile(user_id, db_path=db)
     exclusions = merge_exclusions(plan.get("food_exclusions", ""), "")
     if profile and merge_exclusions(exclusions, profile.food_exclusions) != exclusions:

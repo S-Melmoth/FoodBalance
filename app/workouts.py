@@ -1,65 +1,117 @@
-"""Workout catalog (Compendium of Physical Activities MET values) and calorie math."""
+"""Match workout descriptions and estimate energy expenditure from MET values."""
 
 from __future__ import annotations
 
+import json
 import math
-from typing import Literal
+import re
 
-WorkoutKind = Literal["cardio", "strength"]
-
-# Source: Compendium of Physical Activities (https://pacompendium.com/)
-# Formula: kcal = MET * weight_kg * (duration_min / 60)
-WORKOUT_ACTIVITIES: dict[str, dict[str, object]] = {
-    # Cardio
-    "brisk_walk": {"kind": "cardio", "label": "Ходьба быстрая", "met": 4.3},
-    "jogging": {"kind": "cardio", "label": "Бег трусцой", "met": 8.0},
-    "running_10kmh": {"kind": "cardio", "label": "Бег (~10 км/ч)", "met": 9.8},
-    "cycling": {"kind": "cardio", "label": "Велосипед", "met": 8.0},
-    "stationary_bike": {"kind": "cardio", "label": "Велотренажёр", "met": 7.0},
-    "swimming": {"kind": "cardio", "label": "Плавание (умеренно)", "met": 7.0},
-    "general_cardio": {"kind": "cardio", "label": "Общее кардио", "met": 7.0},
-    # Strength
-    "bodyweight": {"kind": "strength", "label": "Упражнения с весом тела", "met": 3.0},
-    "general_resistance": {"kind": "strength", "label": "Обычная силовая (8–15 повт.)", "met": 3.5},
-    "vigorous_weights": {"kind": "strength", "label": "Интенсивная / свободные веса", "met": 6.0},
-    "circuit_moderate": {"kind": "strength", "label": "Круговая (умеренная)", "met": 4.3},
-    "circuit_vigorous": {"kind": "strength", "label": "Круговая (интенсивная)", "met": 8.0},
-    "general_strength": {"kind": "strength", "label": "Общая силовая", "met": 5.0},
-}
+from .gemma import request_json
+from .guardrails import check_input
+from .prompts import WORKOUT_MET_PROMPT, WORKOUT_MET_SCHEMA
+from .references import WORKOUT_ACTIVITIES
 
 WORKOUT_KINDS = {"cardio": "Кардио", "strength": "Силовая"}
 
 
-def list_workout_activities() -> list[dict[str, object]]:
-    return [
-        {"id": activity_id, **data}
-        for activity_id, data in WORKOUT_ACTIVITIES.items()
-    ]
+def _normalize(text: str) -> str:
+    return " ".join(text.casefold().replace("ё", "е").split()).strip(" .,!")
 
 
-def calculate_workout_kcal(activity_id: str, duration_min: float, weight_kg: float) -> float:
-    if activity_id not in WORKOUT_ACTIVITIES:
-        raise ValueError(f"Неизвестный тип тренировки: {activity_id}.")
+_ACTIVITY_NAMES = {
+    _normalize(name): key
+    for key, activity in WORKOUT_ACTIVITIES.items()
+    for name in [activity["label"], *activity["aliases"]]
+}
+
+
+def find_activity(description: str) -> str | None:
+    return _ACTIVITY_NAMES.get(_normalize(description))
+
+
+def parse_workout(text: str) -> dict | None:
+    """Only match a whole, unambiguous entry. Leave questions and mixed requests to the agent."""
+    match = re.fullmatch(
+        r"(?:(?:запиши|добавь) )?(?:тренировк[ау][,:]? )?(.+?) "
+        r"(\d+(?:[.,]\d+)?) ?(мин|минут[аыу]?|ч|час|часа|часов)",
+        _normalize(text),
+    )
+    if not match:
+        return None
+    description, amount, unit = match.groups()
+    activity_id = find_activity(description)
+    if not activity_id:
+        return None
+    duration = float(amount.replace(",", ".")) * (60 if unit.startswith("ч") else 1)
+    return {"activity_id": activity_id, "duration_min": duration}
+
+
+def _validate_workout(duration_min: float, weight_kg: float) -> None:
     if type(duration_min) not in (int, float) or not math.isfinite(duration_min) or not 1 <= duration_min <= 600:
         raise ValueError("Длительность тренировки должна быть от 1 до 600 минут.")
     if type(weight_kg) not in (int, float) or not math.isfinite(weight_kg) or weight_kg <= 0:
         raise ValueError("Для расчёта расхода калорий нужен корректный вес из профиля.")
-    met = float(WORKOUT_ACTIVITIES[activity_id]["met"])
+
+
+def _estimate_intensity(description: str, duration_min: float) -> tuple[str, float]:
+    checked = check_input(description)
+    if not checked.allowed:
+        raise ValueError(checked.text)
+    result = request_json(
+        json.dumps({"description": checked.text, "duration_min": duration_min}, ensure_ascii=False),
+        system_instruction=WORKOUT_MET_PROMPT,
+        response_schema=WORKOUT_MET_SCHEMA,
+        operation="workout_estimation",
+        max_tokens=128,
+    )
+    if isinstance(result, dict):
+        kind, met = result.get("kind"), result.get("met")
+        if kind == "unknown":
+            raise ValueError("Уточни, чем занимался и в каком темпе.")
+        if kind in ("cardio", "strength") and type(met) in (int, float) and 1 <= met <= 30:
+            return kind, float(met)
+    raise RuntimeError("Не удалось оценить нагрузку. Уточни описание и попробуй еще раз.")
+
+
+def calculate_workout_kcal(activity_id: str, duration_min: float, weight_kg: float) -> float:
+    _validate_workout(duration_min, weight_kg)
+    if activity_id not in WORKOUT_ACTIVITIES:
+        raise ValueError(f"Неизвестный тип тренировки: {activity_id}.")
+    return _calories(WORKOUT_ACTIVITIES[activity_id]["met"], duration_min, weight_kg)
+
+
+def _calories(met: float, duration_min: float, weight_kg: float) -> float:
     return round(met * weight_kg * (duration_min / 60.0), 1)
 
 
 def build_workout_entry(
-    activity_id: str, duration_min: float, weight_kg: float, *, notes: str = ""
-) -> dict[str, object]:
-    if activity_id not in WORKOUT_ACTIVITIES:
-        raise ValueError(f"Неизвестный тип тренировки: {activity_id}.")
-    item = WORKOUT_ACTIVITIES[activity_id]
-    kcal = calculate_workout_kcal(activity_id, duration_min, weight_kg)
+    activity_id: str, duration_min: float, weight_kg: float, *, description: str = ""
+) -> dict:
+    if not isinstance(description, str) or len(description) > 200:
+        raise ValueError("Описание тренировки должно быть текстом до 200 символов.")
+    description = description.strip()
+    matched = find_activity(description)
+    if activity_id and matched and activity_id != matched:
+        raise ValueError("Описание тренировки не соответствует выбранному виду нагрузки.")
+    activity_id = activity_id or matched
+    if activity_id:
+        kcal = calculate_workout_kcal(activity_id, duration_min, weight_kg)
+        item = WORKOUT_ACTIVITIES[activity_id]
+        kind = item["kind"]
+        name = description or item["label"]
+    elif description:
+        _validate_workout(duration_min, weight_kg)
+        kind, met = _estimate_intensity(description, duration_min)
+        kcal = _calories(met, duration_min, weight_kg)
+        activity_id = "custom"
+        name = description
+    else:
+        raise ValueError("Введи описание тренировки.")
+
     return {
-        "kind": item["kind"],
+        "kind": kind,
         "activity_id": activity_id,
-        "activity_name": item["label"],
+        "activity_name": name,
         "duration_min": round(float(duration_min), 1),
         "estimated_kcal": kcal,
-        "notes": notes.strip()[:200],
     }

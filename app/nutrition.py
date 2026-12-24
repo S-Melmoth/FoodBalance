@@ -30,8 +30,8 @@ class Questionnaire:
 
 def daily_targets(answers: Questionnaire) -> dict[str, int]:
     """Estimate targets using Mifflin–St Jeor and prototype settings."""
-    if type(answers.age_years) is not int or not 19 <= answers.age_years <= 78:
-        raise ValueError("Для этого расчета укажи возраст от 19 до 78 лет.")
+    if type(answers.age_years) is not int or not 18 <= answers.age_years <= 78:
+        raise ValueError("Для этого расчета укажи возраст от 18 до 78 лет.")
     for label, value in (("Рост", answers.height_cm), ("Вес", answers.weight_kg)):
         if type(value) not in (float, int) or not math.isfinite(value) or value <= 0:
             raise ValueError(f"{label} должен быть положительным числом.")

@@ -24,8 +24,7 @@ from .history import (
 from .nutrition import Questionnaire, daily_targets
 from .planning import plan_week
 from .recognition import describe_meal, predict_food, read_label
-from .references import lookup_guidelines
-from .workouts import list_workout_activities
+from .references import list_workout_activities, lookup_guidelines
 
 __all__ = [
     "Questionnaire",

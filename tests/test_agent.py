@@ -34,7 +34,7 @@ from app.history import append_chat_message, set_pending_action
 from app.planning import _prefilter_exclusions
 from app.prompts import AGENT_TOOLS
 from app.recognition import MealDraft
-from app.workouts import WORKOUT_ACTIVITIES, build_workout_entry, calculate_workout_kcal
+from app.workouts import WORKOUT_ACTIVITIES, build_workout_entry, calculate_workout_kcal, find_activity, parse_workout
 from main import main
 
 
@@ -44,16 +44,30 @@ class WorkoutsAndReferencesTests(TestCase):
         fields = functions["draft_workout"]["parameters"]["properties"]
         self.assertCountEqual(fields["activity_id"]["enum"], WORKOUT_ACTIVITIES.keys())
 
+    def test_workout_reference_names_are_unambiguous(self):
+        for key, activity in WORKOUT_ACTIVITIES.items():
+            for name in [activity["label"], *activity["aliases"]]:
+                self.assertEqual(find_activity(name), key)
+        met = next(item for item in lookup_guidelines("MET") if item["id"] == "compendium_met")
+        self.assertEqual(met["activities"], list_workout_activities())
+
+    def test_local_workout_parser_only_accepts_complete_entries(self):
+        self.assertEqual(parse_workout("Добавь тренировку: плавала в бассейне 1,5 часа."),
+                         {"activity_id": "swimming", "duration_min": 90})
+        for text in ("Бегал 30 минут?", "Не бегал 30 минут", "Бегал", "Бегал и плавал 30 минут",
+                     "Сколько сожгу за бег 30 минут", "Бегал 30 минут и ел банан"):
+            self.assertIsNone(parse_workout(text), text)
+
     def test_exact_13_workout_activities_and_formula(self):
         activities = list_workout_activities()
         self.assertEqual(len(activities), 13)
         self.assertEqual(sum(1 for a in activities if a["kind"] == "cardio"), 7)
         self.assertEqual(sum(1 for a in activities if a["kind"] == "strength"), 6)
         self.assertEqual(calculate_workout_kcal("jogging", 30, 70), 280.0)
-        entry = build_workout_entry("vigorous_weights", 60, 80, notes="зал")
+        entry = build_workout_entry("vigorous_weights", 60, 80)
         self.assertEqual(entry["kind"], "strength")
         self.assertEqual(entry["estimated_kcal"], 480.0)
-        self.assertEqual(entry["notes"], "зал")
+        self.assertNotIn("notes", entry)
         with self.assertRaises(ValueError):
             calculate_workout_kcal("unknown", 30, 70)
         with self.assertRaises(ValueError):
@@ -192,8 +206,10 @@ class WorkoutsAndChatHistoryTests(TestCase):
             )
         entry = build_workout_entry("brisk_walk", 20, 70)
         save_workout("u2", entry, workout_id="w1", db_path=self.db)
-        self.assertEqual(get_workouts("u1", db_path=self.db)[0]["notes"], "старое")
+        self.assertEqual(get_workouts("u1", db_path=self.db)[0]["activity_name"], "Бег трусцой")
         self.assertEqual(get_workouts("u2", db_path=self.db)[0]["activity_id"], "brisk_walk")
+        with sqlite3.connect(self.db) as conn:
+            self.assertEqual(conn.execute("SELECT notes FROM workouts WHERE user_id = 'u1'").fetchone(), ("старое",))
 
     def test_clear_chat_session_removes_messages_and_pending(self):
         append_chat_message("u1", "user", "Привет", session_id="s1", db_path=self.db)
@@ -219,13 +235,26 @@ class AgentTests(TestCase):
         self.db = Path(folder) / "agent.sqlite3"
         self.profile = Questionnaire(30, "female", 168, 70, "maintain", "light")
 
+    def test_read_tools_return_data_to_the_model_without_creating_drafts(self):
+        for name, args, key in (
+            ("list_workout_activities", {}, "activities"),
+            ("get_user_state", {}, "today"),
+            ("lookup_guidelines", {"topic": "белок"}, "guidelines"),
+        ):
+            with self.subTest(tool=name):
+                steps = iter([_tool_step(name, args), _reply_step("Ответ")])
+                result = chat_turn("u1", "Вопрос", db_path=self.db, respond=lambda _, it=steps: next(it))
+                self.assertIn(key, result["tool_calls"][0]["result"])
+                self.assertEqual(result["reply"], "Ответ")
+                self.assertIsNone(result["pending_action"])
+
     def test_workout_draft_requires_confirmation_before_write(self):
         save_profile("u1", self.profile, db_path=self.db)
-        steps = iter([
-            _tool_step("draft_workout", {"activity_id": "jogging", "duration_min": 30}),
-            _reply_step("Подготовил пробежку на 30 мин (~280 ккал). Сохранить?"),
-        ])
-        res = chat_turn("u1", "Бегал 30 минут", db_path=self.db, respond=lambda _: next(steps))
+        with patch("app.agent.request_agent_step", side_effect=AssertionError("unexpected LLM call")):
+            res = chat_turn("u1", "Бегал 30 минут", db_path=self.db)
+            second = chat_turn("u1", "Плавал 40 минут", db_path=self.db)
+            self.assertEqual(second["pending_action"], res["pending_action"])
+            self.assertFalse(second["tool_calls"][0]["ok"])
         self.assertEqual(res["pending_action"]["kind"], "workout")
         self.assertEqual(get_workouts("u1", db_path=self.db), [])  # HITL: not saved yet!
 
@@ -236,6 +265,15 @@ class AgentTests(TestCase):
         self.assertEqual(saved[0]["estimated_kcal"], 280.0)
         self.assertIsNone(get_pending_action("u1", db_path=self.db))
 
+    def test_local_workout_without_profile_or_with_invalid_time(self):
+        with patch("app.agent.request_agent_step", side_effect=AssertionError("unexpected LLM call")):
+            result = chat_turn("u1", "Бег 30 мин", db_path=self.db)
+            self.assertIn("Профиль не заполнен", result["reply"])
+            save_profile("u1", self.profile, db_path=self.db)
+            result = chat_turn("u1", "Бег 601 мин", db_path=self.db)
+            self.assertIn("от 1 до 600", result["reply"])
+            self.assertIsNone(result["pending_action"])
+
     def test_workout_without_profile_returns_error_to_agent_and_cancels_cleanly(self):
         seen_messages = []
 
@@ -245,7 +283,7 @@ class AgentTests(TestCase):
                 return _tool_step("draft_workout", {"activity_id": "jogging", "duration_min": 30})
             return _reply_step("Сначала заполни анкету, чтобы я знал твой вес.")
 
-        res = chat_turn("u1", "Бегал 30 минут", db_path=self.db, respond=respond)
+        res = chat_turn("u1", "Запиши мою получасовую пробежку", db_path=self.db, respond=respond)
         self.assertEqual(res["status"], "reply")
         self.assertFalse(res["tool_calls"][0]["ok"])
         tool_msg = next(m for m in seen_messages[1] if m["role"] == "tool")
@@ -257,7 +295,6 @@ class AgentTests(TestCase):
         args = {"age_years": 30, "sex": "female", "height_cm": 168, "weight_kg": 68, "goal": "maintain", "activity": "light"}
         steps = iter([
             _tool_step("calculate_targets", args),
-            _reply_step("Подтвердить?"),
         ])
         chat_turn("u1", "Посчитай цели", db_path=self.db, respond=lambda _: next(steps))
         self.assertIsNone(get_profile("u1", db_path=self.db))
@@ -277,9 +314,7 @@ class AgentTests(TestCase):
 
         def respond(messages):
             captured.append(json.dumps(messages, ensure_ascii=False))
-            if len(captured) == 1:
-                return _tool_step("preview_meal", {"kind": "photo", "image_path": "/etc/passwd"})
-            return _reply_step("Черновик салата готов.")
+            return _tool_step("preview_meal", {"kind": "photo", "image_path": "/etc/passwd"})
 
         res = chat_turn(
             "u1",
@@ -289,6 +324,7 @@ class AgentTests(TestCase):
             db_path=self.db,
             respond=respond,
         )
+        self.assertEqual(len(captured), 1)
         mock_estimate.assert_called_once_with(photo, mass_g=None)
         self.assertNotIn("999 000-11-22", captured[0])
         self.assertIn("[PHONE]", captured[0])
@@ -332,7 +368,6 @@ class AgentTests(TestCase):
                 "age_years": 28, "sex": "male", "height_cm": 180, "weight_kg": 80,
                 "goal": "maintain", "activity": "moderate", "food_preferences": "рыба",
             }),
-            _reply_step("Подтвердить?"),
         ])
         chat_turn("u1", "Обнови предпочтения на рыбу", db_path=self.db, respond=lambda _: next(steps))
         confirm_pending_action("u1", db_path=self.db)
@@ -345,7 +380,6 @@ class AgentTests(TestCase):
                 "age_years": 28, "sex": "male", "height_cm": 180, "weight_kg": 80,
                 "goal": "maintain", "activity": "moderate", "food_exclusions": "-",
             }),
-            _reply_step("Подтвердить?"),
         ])
         chat_turn("u1", "Убери исключения", db_path=self.db, respond=lambda _: next(clear_steps))
         confirm_pending_action("u1", db_path=self.db)

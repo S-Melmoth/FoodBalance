@@ -2,7 +2,21 @@
 
 from __future__ import annotations
 
+import json
 import re
+from pathlib import Path
+
+WORKOUT_ACTIVITIES = json.loads(
+    (Path(__file__).resolve().parents[1] / "data" / "workouts.json").read_text(encoding="utf-8")
+)
+
+
+def list_workout_activities() -> list[dict[str, object]]:
+    return [
+        {"id": key, "kind": item["kind"], "label": item["label"], "met": item["met"]}
+        for key, item in WORKOUT_ACTIVITIES.items()
+    ]
+
 
 GUIDELINES: tuple[dict[str, object], ...] = (
     {
@@ -56,7 +70,7 @@ GUIDELINES: tuple[dict[str, object], ...] = (
             "mifflin", "bmr", "calorie", "deficit", "tdee", "energy",
         ),
         "summary": (
-            "В FoodBalance дневные цели считаются по формуле Миффлина–Сан Жеора для взрослых 19–78 лет "
+            "В FoodBalance дневные цели считаются по формуле Миффлина–Сан Жеора для взрослых 18–78 лет "
             "с коэффициентами активности 1.2–1.725, поправкой ±250 ккал к поддержанию веса и пропорцией "
             "БЖУ 20/30/50%. Похудение при ИМТ ниже 18.5 и расчётная норма ниже 1000 ккал блокируются."
         ),
@@ -64,6 +78,7 @@ GUIDELINES: tuple[dict[str, object], ...] = (
     },
     {
         "id": "compendium_met",
+        "activities": list_workout_activities(),
         "title": "Compendium of Physical Activities: оценка расхода энергии (MET)",
         "keywords": (
             "met", "мет", "сжиг", "расход", "тренировк", "бег", "ходьб", "велосипед", "плаван", "силов",
