@@ -94,7 +94,8 @@ class EntryChange(TypedDict):
     kind: str
     entry_id: str
     before: dict
-    after: dict[str, float | None] | None
+    after: dict[str, float | None] | Prediction | None
+    bases: NotRequired[list[dict]]
 
 
 class Preferences(TypedDict):
@@ -125,6 +126,13 @@ class PendingMeal(_DraftBase):
     bases: NotRequired[list[dict]]
     from_text: NotRequired[bool]
     is_label: NotRequired[bool]
+    label_columns: NotRequired[dict]
+    mass_estimated: NotRequired[bool]
+    weight_accepted: NotRequired[bool]
+    measure: NotRequired[str]
+    clarified: NotRequired[bool]
+    confidence: NotRequired[str | None]
+    alternative: NotRequired[str | None]
 
 
 class PendingWorkout(_DraftBase):
@@ -152,7 +160,18 @@ class PendingChange(_DraftBase):
     payload: EntryChange
 
 
-Draft = PendingMeal | PendingWorkout | PendingWeek | PendingTargets | PendingPreferences | PendingChange
+class WeightMeasurement(TypedDict):
+    entry_date: str
+    weight_kg: float
+    before: float | None
+
+
+class PendingWeight(_DraftBase):
+    kind: Literal["weight"]
+    payload: WeightMeasurement
+
+
+Draft = PendingWeight | PendingMeal | PendingWorkout | PendingWeek | PendingTargets | PendingPreferences | PendingChange
 
 
 class DraftResult(TypedDict):

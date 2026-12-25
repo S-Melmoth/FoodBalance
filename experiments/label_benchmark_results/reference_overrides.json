@@ -1,0 +1,73 @@
+{
+  "20228583_13": {
+    "per_100g.protein_g": 9.8
+  },
+  "8435037841401_1": {
+    "per_100g.carbs_g": 48
+  },
+  "3602826460548_2": {
+    "per_100g.fat_g": 38
+  },
+  "8004030830127_6": {
+    "per_100g.protein_g": 7.2
+  },
+  "8433543001043_2": {
+    "per_100g.protein_g": 1.2
+  },
+  "3021760406199_8": {
+    "per_serving.protein_g": 0.8,
+    "per_serving.fat_g": 1.2,
+    "per_serving.carbs_g": 11
+  },
+  "3073781131925_14": {
+    "per_100g.protein_g": 9
+  },
+  "3263859892982_2": {
+    "per_serving.carbs_g": 12
+  },
+  "3269617104403_3": {
+    "per_100g.carbs_g": 0.7
+  },
+  "3425850703128_2": {
+    "per_100g.protein_g": 19.1
+  },
+  "3661945710026_4": {
+    "per_100g.protein_g": 0.2
+  },
+  "3760054405448_2": {
+    "per_serving.fat_g": 2.7
+  },
+  "5900012008610_3": {
+    "per_100g.protein_g": 3.8
+  },
+  "7610195121386_1": {
+    "per_100g.carbs_g": 1.5
+  },
+  "7610807165173_2": {
+    "per_100g.carbs_g": 62
+  },
+  "7613196001763_11": {
+    "per_100g.protein_g": 4.2
+  },
+  "9400553453109_3": {
+    "per_100g.fat_g": 25.9
+  },
+  "7613036116275_1": {
+    "per_100g.fat_g": 2.5,
+    "per_serving.protein_g": 7,
+    "per_serving.carbs_g": 0.1
+  },
+  "20158439_3": {
+    "per_100g.fat_g": null
+  },
+  "7613269269410_9": {
+    "per_serving.protein_g": null
+  },
+  "8422823141753_7": {
+    "per_serving.calories_kcal": null,
+    "per_serving.protein_g": null,
+    "per_serving.fat_g": null,
+    "per_serving.carbs_g": null,
+    "per_serving.mass_g": null
+  }
+}

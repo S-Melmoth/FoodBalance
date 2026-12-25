@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import re
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -10,22 +11,26 @@ from functools import partial
 from pathlib import Path
 from typing import NotRequired, TypedDict
 
+from .display import format_remaining
 from .drafts import Draft, draft_reply, format_pending_summary
-from .gemma import request_agent_step, request_json
+from .gemma import ModelResponseError, ProviderError, request_agent_step, request_json
 from .guardrails import GuardResult, check_input, check_output
 from .history import (
     DB_PATH,
+    OnSaved,
     append_chat_message,
     get_chat_summary,
     get_pending_action,
     get_unsummarized_chat_messages,
     last_dialog_message_id,
+    parse_entry_date,
     save_chat_summary,
     set_pending_action,
     transaction,
 )
 from .prompts import AGENT_SYSTEM_PROMPT, AGENT_TOOLS, SUMMARY_PROMPT, SUMMARY_SCHEMA
-from .tools import ToolContext, execute_tool
+from .portions import estimate, weight_arguments
+from .tools import DuplicatePositionError, ToolContext, execute_tool
 from .workouts import parse_workout
 
 MAX_STEPS = 5
@@ -169,13 +174,49 @@ def _build_messages(history: list[dict], text: str, ctx: ToolContext) -> tuple[l
 
 
 def _system_prompt(summary: str, pending: Draft | None) -> str:
-    prompt = AGENT_SYSTEM_PROMPT
+    prompt = AGENT_SYSTEM_PROMPT + "\nСегодня " + parse_entry_date(None)
+    prompt += (
+        "\n\nИстория чата содержит просьбы, отменённые черновики и возможные ошибки ответов. "
+        "Для текущих значений дневника и профиля всегда вызывай get_user_state в этом ходе. "
+        "При расхождении с историей используй только данные инструмента."
+    )
     if summary:
         prompt += "\n\nКраткая сводка более ранних сообщений диалога:\n" + summary
     if pending is not None:
         title = "Черновик этикетки" if pending.get("is_label") else "Текущий черновик"
         prompt += f"\n\n{title}: " + format_pending_summary(pending)
+        if pending["kind"] == "meal" and not pending.get("is_label"):
+            prompt += "\nСостав и предыдущие уточнения (данные): " + _compact_json({
+                "ingredients": [item["name"] for item in pending.get("ingredients", [])],
+                "revisions": pending.get("revisions", [])[-3:],
+                "queue": [format_pending_summary(d) for d in pending.get("queue", [])],
+            })
+            prompt += (
+                "\nЕсли пользователь уточняет название, состав или дополняет этот приём пищи, "
+                "вызови revise_meal один раз с полным текстом уточнения. "
+                "Считай новое описание блюда поправкой к этому черновику."
+            )
+    else:
+        prompt += "\n\nАктивного черновика нет. Упоминания черновиков в истории относятся к прошлым ходам."
     return prompt
+
+
+def _revision_error(error: Exception) -> str:
+    if isinstance(error, DuplicatePositionError):
+        return str(error)
+    if isinstance(error, ProviderError):
+        status = error.status_code
+        logging.warning("Meal revision failed: provider status=%s retryable=%s", status, error.retryable)
+        if status == 429:
+            return "Сервис модели ограничил число запросов. Попробуй чуть позже."
+        if status:
+            return f"Сервис модели вернул ошибку HTTP {status}. Попробуй ещё раз."
+        if error.retryable:
+            return "Сервис модели временно недоступен. Попробуй чуть позже."
+    if isinstance(error, ModelResponseError):
+        logging.warning("Meal revision failed: invalid model response")
+        return "Модель вернула неполные или некорректные данные. Попробуй ещё раз."
+    return "Проверь состав или попробуй ещё раз."
 
 
 def _call_tool(call: ToolRequest, ctx: ToolContext, pending: Draft | None) -> tuple[ToolCall, Draft | None]:
@@ -189,6 +230,8 @@ def _call_tool(call: ToolRequest, ctx: ToolContext, pending: Draft | None) -> tu
         result, draft = execute_tool(name, args, ctx, pending)
     except (KeyError, TypeError, ValueError, RuntimeError, OSError) as error:
         result, draft = {"error": str(error)}, None
+        if name == "revise_meal":
+            result["error"] = "Не удалось пересчитать блюдо. " + _revision_error(error)
     trace: ToolCall = {
         "id": call["id"],
         "tool": name,
@@ -199,24 +242,132 @@ def _call_tool(call: ToolRequest, ctx: ToolContext, pending: Draft | None) -> tu
     return trace, draft
 
 
+def _balance_fields(text: str) -> tuple[str, ...] | None:
+    """Only route standalone balance questions. Leave mixed requests to the agent."""
+    words = text.lower().strip(" ?!.,")
+    if not re.search(r"\b(?:осталось|остались|остаток|баланс)\b", words):
+        return None
+    fields = {
+        "калорий": "calories_kcal", "калории": "calories_kcal", "ккал": "calories_kcal",
+        "белка": "protein_g", "белков": "protein_g", "белки": "protein_g",
+        "жира": "fat_g", "жиров": "fat_g", "жиры": "fat_g",
+        "углеводов": "carbs_g", "углеводы": "carbs_g",
+    }
+    tokens = re.split(r"[\s,]+", words)
+    allowed = {"сколько", "у", "меня", "мне", "мой", "на", "до", "сегодня", "день", "цели",
+               "ещё", "еще", "и", "осталось", "остались", "остаток", "баланс", "кбжу", "бжу", "по"}
+    if any(word not in allowed and word not in fields for word in tokens):
+        return None
+    requested = tuple(fields[word] for word in tokens if word in fields)
+    if requested or {"сколько", "остаток", "кбжу", "бжу"}.intersection(tokens):
+        return requested
+    return None
+
+
+def _meal_description(text: str) -> str | None:
+    """Recognize a reported meal, leaving questions and mixed requests to the dialog agent."""
+    match = re.fullmatch(
+        r"(?:на (?:завтрак|обед|ужин|перекус) (?:был[аио]?|(?:я )?съел[а]?|(?:я )?ел[а]?)"
+        r"|(?:я )?(?:съел[а]?|ел[а]?|выпил[а]?))\s+([^?\n]+)",
+        text, re.IGNORECASE,
+    )
+    if not match or re.search(
+        r"\b(?:вчера|позавчера|завтра|сколько|подскажи|добавь|удали|измени|запиши|тренировк\w*|"
+        r"бегал[а]?|плавал[а]?|бег|минут\w*)\b", text, re.IGNORECASE,
+    ):
+        return None
+    return match[1].strip()
+
+
+def _preference_request(text: str) -> dict[str, str] | None:
+    """Parse clear profile statements, keeping dislikes separate from restrictions."""
+    text = re.sub(r"^кстати[,:]?\s+", "", text.strip(), flags=re.I).rstrip(".!")
+    clauses = re.split(r"(?:\s*[,;]\s*|\s+и\s+)(?=(?:я |мне |у меня )?(?:не люблю|нельзя|аллергия|люблю))",
+                       text, flags=re.I)
+    preferences = []
+    exclusions = []
+    for clause in clauses:
+        match = re.fullmatch(
+            r"(?:я |мне |у меня )?(нельзя(?: есть)?|аллергия на|не люблю|люблю) ([а-яёa-z][а-яёa-z ,\-]*)",
+            clause, re.I,
+        )
+        if not match or re.search(r"\b(?:сегодня|завтра|меню|запиши|добавь|составь|удали|временно)\b", clause, re.I):
+            return None
+        condition, food = match.groups()
+        if condition.lower() in ("люблю", "не люблю"):
+            preferences.append(f"{condition.lower()} {food.strip()}")
+        else:
+            exclusions.append(food.strip())
+    return {"add_preferences": ", ".join(preferences), "add_exclusions": ", ".join(exclusions)}
+
+
+def week_menu_request(text: str) -> ToolRequest | None:
+    """Use the same planner for the menu button and explicit weekly menu requests."""
+    normalized = " ".join(text.lower().split()).rstrip("?.!")
+    match = re.fullmatch(
+        r"(?:(?:можешь|можете|можно) )?(?:состав(?:ь|ить)|сдела(?:й|ть)|подбери|подобрать|"
+        r"сгенерируй|планируй) (?:мне )?(?:меню|меня|рацион|план питания) на (?:неделю|7 дней)"
+        r"(?:[, ]+(?:дополнительно )?(?:исключи|без) ([а-яёa-z ,\-]+)"
+        r"|,? учти,? что я (не люблю [а-яёa-z \-]+))?",
+        normalized,
+    )
+    if not match:
+        return None
+    args = {"food_exclusions": match[1].strip()} if match[1] else {}
+    if match[2]:
+        args["add_preferences"] = match[2]
+    return {"id": "menu", "name": "draft_week_plan", "arguments": args}
+
+
 def _direct_call(text: str, pending: Draft | None, ctx: ToolContext) -> ToolRequest | None:
     text = text.strip()
     if ctx.image_path is not None:
+        if ctx.image_kind == "label" and pending and pending.get("is_label"):
+            return {"id": "label", "name": "refresh_label", "arguments": {}}
         if ctx.image_kind in ("label", "photo") and not text:
             return {"id": ctx.image_kind, "name": "preview_meal", "arguments": {"kind": ctx.image_kind}}
         return None
+    measurement = re.fullmatch(
+        r"(?:запиши|зафиксируй) (?:мой )?вес\s*[:—-]?\s*(\d+(?:[.,]\d+)?)\s*(?:кг)?[.!]?", text, re.I,
+    )
+    if measurement:
+        return {"id": "weight", "name": "log_weight",
+                "arguments": {"weight_kg": float(measurement[1].replace(",", "."))}}
+    fields = _balance_fields(text)
+    if fields is not None:
+        return {"id": "local_balance", "name": "get_user_state", "arguments": {"fields": fields}}
+    preferences = _preference_request(text)
+    if preferences:
+        return {"id": "local_preferences", "name": "update_food_preferences", "arguments": preferences}
+    menu = week_menu_request(text)
+    if menu:
+        return menu
+    description = _meal_description(text)
+    if description and pending and pending["kind"] == "meal" and not pending.get("is_label"):
+        return {"id": "extra", "name": "revise_meal", "arguments": {"description": text}}
+    if description:
+        return {"id": "reported_meal", "name": "preview_meal", "arguments": {"description": description}}
     if pending and pending.get("is_label"):
         field, separator, value = text.partition(":")
         key = {"название": "product", "на 100 г": "values"}.get(field.strip().lower())
         if separator and key:
             return {"id": "local_label", "name": "correct_label", "arguments": {key: value.strip()}}
     if pending and pending["kind"] == "meal":
-        mass = re.fullmatch(r"(\d+(?:[.,]\d+)?)\s*(г|гр|грамм(?:а|ов)?|кг)\.?", text.lower())
-        if mass:
-            grams = float(mass[1].replace(",", "."))
-            if mass[2] == "кг":
-                grams *= 1000
-            return {"id": "local_mass", "name": "update_meal_mass", "arguments": {"grams": grams}}
+        weight = weight_arguments(text, pending["payload"]["product"] or "")
+        if weight:
+            return {"id": "local_mass", "name": "update_meal_mass", "arguments": weight}
+        if not pending.get("is_label"):
+            replacement = re.fullmatch(r"(?:это )?не .+?,?\s+а\s+(.+)", text, re.IGNORECASE)
+            if replacement:
+                return {"id": "replacement", "name": "revise_meal",
+                        "arguments": {"description": replacement[1], "replace": True}}
+            if "?" not in text and re.match(
+                r"^(?:(?:и )?без|(?:там |и )?ещ[её]|добавь|убери|замени|вместо|на самом деле|вообще это|это|там был[аио]?)\s+",
+                text, re.IGNORECASE,
+            ) and not re.search(r"\b(?:тренировк\w*|дневник\w*|профил\w*|меню|вчера)\b", text, re.I):
+                return {"id": "correction", "name": "revise_meal", "arguments": {"description": text}}
+    if not pending and estimate(text):
+        return {"id": "household", "name": "preview_meal", "arguments": {"description": text}}
     if pending and pending["kind"] == "workout":
         duration = re.fullmatch(r"(\d+(?:[.,]\d+)?)\s*(?:мин|минут[аыу]?)\.?", text.lower())
         if duration:
@@ -282,6 +433,8 @@ def _finish_with_read(
     except (RuntimeError, ValueError, OSError):
         # Never discard a valid draft because the optional follow-up text call failed.
         return reply
+    if re.search(r"\b(?:сохранил|записал|удалил|обновил|изменил|добавил)а?\b", answer, re.I):
+        return reply
     return f"{answer}\n\n{reply}" if answer else reply
 
 
@@ -296,11 +449,29 @@ def _run_agent(
     follow_up: Callable[[list[dict]], object] | None = None,
 ) -> tuple[str, Draft | None]:
     reply_without_tools = follow_up or respond
+    user_text = messages[-1]["content"]
     seen = set()
     has_read_ok = False
     for _ in range(MAX_STEPS):
         content, calls = _parse_step(respond(messages), len(trace))
         if not calls:
+            if re.search(
+                r"\b(?:подтвердить|подтверди|запомнил[а]?|сохранил[а]?|записал[а]?|обновил[а]?|"
+                r"изменил[а]?|измен[её]н[ао]?|исправил[а]?|исправлен[ао]?|удалил[а]?|удален[ао]?|"
+                r"создал[а]? черновик|пересчитал[а]?|заменил[а]?|добавил[а]?|убрал[а]?)\b", content, re.I,
+            ):
+                if "action_retry" not in events and not trace:
+                    events.append("action_retry")
+                    messages.append({"role": "assistant", "content": content})
+                    messages.append({"role": "user", "content": (
+                        "Приложение не получило вызов инструмента. Проверь исходное сообщение. "
+                        "Если данных хватает, вызови нужный инструмент. Иначе задай уточняющий вопрос."
+                    )})
+                    continue
+                events.append("unverified_action")
+                if pending:
+                    return "Изменения пока не применены. Уточни, что поменять в черновике.", pending
+                return "Не удалось создать черновик. Уточни, что нужно записать или изменить.", None
             return content, pending
 
         messages.append({"role": "assistant", "content": content, "tool_calls": calls})
@@ -312,6 +483,17 @@ def _run_agent(
         menu_failed = False
         for call in calls:
             name = call["name"]
+            if (
+                name == "preview_meal" and pending and pending["kind"] == "meal"
+                and not pending.get("is_label") and ctx.image_path is None
+                and isinstance(call.get("arguments"), dict)
+                and call["arguments"].get("kind", "text") == "text"
+                and not call.get("error")
+            ):
+                # A model can interpret a correction as a new text description.
+                # Pass the user's full wording, including quantities and substitutions.
+                name = "revise_meal"
+                call.update(name=name, arguments={"description": user_text})
             signature = (name, json.dumps(call.get("arguments"), ensure_ascii=False, sort_keys=True))
             if signature in seen:
                 events.append("duplicate_tool_call_stopped")
@@ -347,7 +529,7 @@ def _run_agent(
             messages.append(_tool_message(item))
 
         if revised_pending:
-            reply = draft_reply(pending)
+            reply, pending = _draft_batch([pending, *pending.get("queue", [])], [])
             if errors:
                 reply += " " + " ".join(errors)
             if has_read_ok:
@@ -372,6 +554,7 @@ def _save_turn(
     previous: Draft | None,
     history: ChatHistory,
     result: ChatResult,
+    on_saved: OnSaved | None,
 ) -> None:
     with transaction(ctx.db_path) as db:
         current = get_pending_action(ctx.user_id, session_id=session_id, db_path=db)
@@ -395,10 +578,13 @@ def _save_turn(
             db_path=db,
             meta={"status": result["status"], "tool_calls": tools} if tools else None,
         )
+        if on_saved:
+            on_saved(db, result["reply"])
 
 
 def _blocked_turn(
-    ctx: ToolContext, session_id: str, checked_in: GuardResult, guard_events: list[str]
+    ctx: ToolContext, session_id: str, checked_in: GuardResult, guard_events: list[str],
+    on_saved: OnSaved | None,
 ) -> ChatResult:
     uid, db_path = ctx.user_id, ctx.db_path
     guard_events.append(f"input_blocked:{checked_in.reason}")
@@ -406,6 +592,8 @@ def _blocked_turn(
         if checked_in.reason != "input_too_long":
             append_chat_message(uid, "user", "[Сообщение заблокировано]", session_id=session_id, db_path=db)
         append_chat_message(uid, "assistant", checked_in.text, session_id=session_id, db_path=db)
+        if on_saved:
+            on_saved(db, checked_in.text)
     return {
         "reply": checked_in.text,
         "status": "blocked",
@@ -425,6 +613,9 @@ def chat_turn(
     grams: float | None = None,
     db_path: str | Path = DB_PATH,
     respond: Callable[[list[dict]], object] | None = None,
+    on_saved: OnSaved | None = None,
+    direct_tool: ToolRequest | None = None,
+    expected_draft_id: str | None = None,
 ) -> ChatResult:
     uid = str(user_id)
     guard_events: list[str] = []
@@ -441,18 +632,25 @@ def chat_turn(
 
     ctx = ToolContext(uid, db_path, image_path, image_kind, grams)
     if not checked_in.allowed:
-        return _blocked_turn(ctx, session_id, checked_in, guard_events)
+        return _blocked_turn(ctx, session_id, checked_in, guard_events, on_saved)
 
     user_text = checked_in.text
     pending_action = get_pending_action(uid, session_id=session_id, db_path=db_path)
-    call = _direct_call(user_text, pending_action, ctx)
+    if expected_draft_id and (not pending_action or pending_action.get("draft_id") != expected_draft_id):
+        raise ValueError("Черновик изменился. Открой актуальный черновик.")
+    call = direct_tool or _direct_call(user_text, pending_action, ctx)
     history = _prepare_history(uid, session_id, db_path, summarize=call is None)
     messages, saved_user_text = _build_messages(history.messages, user_text, ctx)
     tool_trace: list[ToolCall] = []
     if call:
         item, draft = _call_tool(call, ctx, pending_action)
         tool_trace.append(item)
-        reply = draft_reply(draft) if draft else item["result"]["error"]
+        if call["name"] == "get_user_state" and item["ok"]:
+            reply = format_remaining(item["result"]["today"], item["args"].get("fields") or None)
+        elif draft and draft.get("queue"):
+            reply, draft = _draft_batch([draft, *draft["queue"]], [])
+        else:
+            reply = draft_reply(draft) if draft else item["result"]["error"]
         if draft is None:
             draft = pending_action
     else:
@@ -482,5 +680,5 @@ def chat_turn(
         "pending_action": draft,
         "guard_events": guard_events,
     }
-    _save_turn(ctx, session_id, saved_user_text, pending_action, history, result)
+    _save_turn(ctx, session_id, saved_user_text, pending_action, history, result, on_saved)
     return result

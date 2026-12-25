@@ -231,6 +231,16 @@ class PlanningTests(TestCase):
         self.assertEqual(plan["days"][0]["meal_totals"]["lunch"]["calories_kcal"], 200)
 
     @patch("app.planning.request_json")
+    def test_menu_with_portions_clamped_to_minimum(self, request):
+        answers = replace(self.answers, excluded_food_ids=(), preferred_food_ids=())
+        day = dict.fromkeys(MEALS, ["walnuts"])
+        request.return_value = {"days": [day] * 7, "extra_foods": []}
+        plan = plan_week(answers)
+        self.assertEqual(len(plan["days"]), 7)
+        self.assertTrue(all(item["mass_g"] > 0 for item in plan["days"][0]["meals"]["breakfast"]))
+        self.assertEqual(request.call_args.kwargs["timeout"], 300)
+
+    @patch("app.planning.request_json")
     def test_id_only_meals_fit_grams_to_targets(self, request):
         day = {
             "breakfast": ["oatmeal", "yogurt", "apple"],

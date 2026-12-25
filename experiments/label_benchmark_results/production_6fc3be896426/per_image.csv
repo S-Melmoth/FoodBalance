@@ -1,0 +1,11 @@
+mode,id,status,reference_fields,correct_fields,exact_match,unannotated_predictions,latency_s
+production,3700821000223_2,invalid_response,2,0,False,0,7.971646458001487
+production,06174988_13,invalid_response,9,0,False,0,11.469035291996988
+production,7613379505774_2,invalid_response,6,0,False,0,6.59206820899999
+production,2642824003775_2,ok,3,3,True,0,7.855772874998365
+production,3760038790034_2,ok,4,4,True,0,13.369137792000402
+production,4018722344353_2,ok,4,4,True,0,6.453879666998546
+production,3760027470152_1,invalid_response,4,0,False,0,7.6064989999977115
+production,3576620008209_4,invalid_response,0,0,,0,21.166849417000776
+production,5400210432861_2,invalid_response,4,0,False,0,13.06249412499892
+production,3444942009061_6,invalid_response,3,0,False,0,16.815411708998

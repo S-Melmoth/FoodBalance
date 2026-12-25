@@ -1,0 +1,11 @@
+field,n,correct,accuracy,numeric_coverage,MAE
+ALL,39,11,0.28205128205128205,0.28205128205128205,0.0
+per_100g.calories_kcal,6,2,0.3333333333333333,0.3333333333333333,0.0
+per_100g.carbs_g,8,3,0.375,0.375,0.0
+per_100g.fat_g,9,3,0.3333333333333333,0.3333333333333333,0.0
+per_100g.protein_g,8,3,0.375,0.375,0.0
+per_serving.calories_kcal,1,0,0.0,0.0,
+per_serving.carbs_g,2,0,0.0,0.0,
+per_serving.fat_g,2,0,0.0,0.0,
+per_serving.mass_g,1,0,0.0,0.0,
+per_serving.protein_g,2,0,0.0,0.0,

@@ -30,20 +30,48 @@ def find_activity(description: str) -> str | None:
     return _ACTIVITY_NAMES.get(_normalize(description))
 
 
+def requested_activity(text: str) -> str | None:
+    """Recognize a catalog activity with or without a logging verb, including a missed letter."""
+    description = re.sub(
+        r"^(?:(?:запи[шс]?и|добавь) )?(?:тренировк[ау][,:]? )?",
+        "", _normalize(text),
+    )
+    return find_activity(description)
+
+
+def _duration_minutes(amount: str, unit: str) -> float:
+    return float(amount.replace(",", ".")) * (60 if unit.startswith("ч") else 1)
+
+
+def gym_session(text: str) -> tuple[float, str | None] | None:
+    """Handle a reported gym visit even when the activity comes in a later reply."""
+    match = re.fullmatch(
+        r"(?:хорошо,? )?(?:я )?(?:сейчас |сегодня )?(?:был[а]?|занимал(?:ся|ась)|тренировал(?:ся|ась)) "
+        r"в зале (\d+(?:[.,]\d+)?) ?(мин|минут[аыу]?|ч|час|часа|часов)(?:,? (.+))?",
+        _normalize(text),
+    )
+    if not match:
+        return None
+    activity = requested_activity(match[3]) if match[3] else None
+    if match[3] and not activity:
+        return None
+    return _duration_minutes(match[1], match[2]), activity
+
+
 def parse_workout(text: str) -> dict | None:
     """Only match a whole, unambiguous entry. Leave questions and mixed requests to the agent."""
     match = re.fullmatch(
-        r"(?:(?:запиши|добавь) )?(?:тренировк[ау][,:]? )?(.+?) "
+        r"(.+?) "
         r"(\d+(?:[.,]\d+)?) ?(мин|минут[аыу]?|ч|час|часа|часов)",
         _normalize(text),
     )
     if not match:
         return None
     description, amount, unit = match.groups()
-    activity_id = find_activity(description)
+    activity_id = requested_activity(description)
     if not activity_id:
         return None
-    duration = float(amount.replace(",", ".")) * (60 if unit.startswith("ч") else 1)
+    duration = _duration_minutes(amount, unit)
     return {"activity_id": activity_id, "duration_min": duration}
 
 

@@ -173,6 +173,37 @@ class AgentTests(TestCase):
         self.db = Path(folder) / "agent.sqlite3"
         self.profile = Questionnaire(30, "female", 168, 70, "maintain", "light")
 
+    def test_remaining_balance_reads_fresh_diary_even_after_wrong_answer_in_history(self):
+        question = "Сколько калорий и белка у меня осталось на сегодня?"
+        with patch("app.agent.request_agent_step", side_effect=AssertionError("unexpected LLM call")):
+            before = chat_turn("u1", question, db_path=self.db)
+            self.assertIn("Профиль", before["reply"])
+            append_chat_message("u1", "assistant", "Осталось 1120 ккал и 102 г белка.", db_path=self.db)
+            save_plan("u1", "targets", {"daily_targets": {
+                "calories_kcal": 2881, "protein_g": 144, "fat_g": 96, "carbs_g": 360,
+            }}, db_path=self.db)
+            save_prediction("u1", {
+                "product": "Завтрак", "mass_g": 180, "calories_kcal": 277.2,
+                "protein_g": 18, "fat_g": 21.6, "carbs_g": 2.9,
+            }, db_path=self.db)
+            result = chat_turn("u1", question, db_path=self.db)
+            self.assertEqual(result["reply"], "Остаток на сегодня · Энергия 2604 ккал · Белки 126 г")
+            self.assertEqual(result["tool_calls"][0]["tool"], "get_user_state")
+            self.assertIsNone(result["pending_action"])
+            save_workout("u1", build_workout_entry("jogging", 30, 70), db_path=self.db)
+            updated = chat_turn("u1", "Сколько осталось калорий?", db_path=self.db)
+            self.assertIn("2849 ккал", updated["reply"])
+            self.assertNotIn("Белки", updated["reply"])
+
+    def test_agent_cannot_offer_confirmation_without_a_draft(self):
+        result = chat_turn(
+            "u1", "Обнови настройки", db_path=self.db,
+            respond=lambda _: _reply_step("Запомнил. Подтвердить?"),
+        )
+        self.assertNotIn("Подтвердить?", result["reply"])
+        self.assertIn("unverified_action", result["guard_events"])
+        self.assertIsNone(result["pending_action"])
+
     def test_read_tools_return_data_to_the_model_without_creating_drafts(self):
         for name, args, key in (
             ("list_workout_activities", {}, "activities"),
@@ -243,7 +274,7 @@ class AgentTests(TestCase):
             respond=respond,
         )
         self.assertEqual(len(captured), 1)
-        mock_estimate.assert_called_once_with(photo, mass_g=None)
+        mock_estimate.assert_called_once_with(photo, mass_g=None, detect_label=True)
         self.assertNotIn("999 000-11-22", captured[0])
         self.assertIn("[PHONE]", captured[0])
         self.assertTrue(any(e.startswith("pii_masked:") for e in res["guard_events"]))

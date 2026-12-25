@@ -156,6 +156,42 @@ class DraftTests(TestCase):
         self.assertEqual(second["ingredients"], list(photo.ingredients))
         self.assertEqual(second["revisions"], ["без майонеза", "и без сыра"])
 
+    def test_revision_adds_ingredient_and_new_drink_before_existing_queue(self):
+        self.recognize.return_value = replace(apple(), additional=(apple(200),))
+        old = self.turn(self.meal)["pending_action"]
+        drink = {"product": "Раф", "mass_g": 180, "mass_estimated": True, "catalog_id": None,
+                 "per_100g": {"calories_kcal": 100, "protein_g": 2, "fat_g": 4, "carbs_g": 14}}
+        revision = {
+            "product": "Яблоко с мёдом", "mass_g": 110, "mass_changed": True, "mass_estimated": True,
+            "catalog_id": None, "per_100g": None,
+            "ingredients": [
+                {"name": "Яблоко", "evidence": "visible", "mass_g": 100, "calories_kcal": 52,
+                 "protein_g": 0.3, "fat_g": 0.2, "carbs_g": 13.8},
+                {"name": "Мёд", "evidence": "visible", "mass_g": 10, "calories_kcal": 30,
+                 "protein_g": 0, "fat_g": 0, "carbs_g": 8},
+            ],
+            "additional_items": [drink],
+        }
+        with patch("app.recognition.request_json", return_value=revision) as request:
+            result = chat_turn("u", "добавь 10 г мёда и маленький раф", db_path=self.db)
+            updated = result["pending_action"]
+            self.assertEqual(updated["payload"]["mass_g"], 110)
+            self.assertEqual(updated["payload"]["calories_kcal"], 82)
+            self.assertEqual(updated["ingredients"][1]["name"], "Мёд")
+            self.assertTrue(updated["mass_estimated"])
+            self.assertEqual(updated["queue"][0]["payload"]["calories_kcal"], 180)
+            self.assertEqual(updated["queue"][1], old["queue"][0])
+            self.assertIn("queued_items", request.call_args.args[0])
+            self.assertFalse(get_history("u", db_path=self.db))
+            # A repeated model output must not queue the drink twice.
+            duplicate = chat_turn("u", "там ещё раф", db_path=self.db)
+            self.assertIn("уже есть", duplicate["reply"])
+            self.assertEqual(self.pending(), updated)
+        with self.assertRaises(ValueError):
+            confirm_pending_action("u", draft_id=old["draft_id"], db_path=self.db)
+        confirm_pending_action("u", db_path=self.db)
+        self.assertEqual(self.pending()["payload"]["product"], "Раф")
+
     def test_revision_and_cancellation_keep_next_food(self):
         self.recognize.return_value = replace(apple(), additional=(apple(200),))
         first = self.turn(self.meal)["pending_action"]
@@ -380,7 +416,7 @@ class DraftTests(TestCase):
         self.assertEqual(get_history("u", db_path=self.db), [])
 
     def test_concurrent_chat_turn_cannot_restore_cleared_history(self):
-        self.turn()
+        self.turn({"content": "Что ты хочешь записать?"})
 
         def clear(_):
             clear_chat_session("u", db_path=self.db)
@@ -389,6 +425,40 @@ class DraftTests(TestCase):
         with self.assertRaisesRegex(ValueError, "История"):
             chat_turn("u", "Запрос", respond=clear, db_path=self.db)
         self.assertEqual(get_chat_messages("u", db_path=self.db), [])
+
+    def test_profile_and_weight_tools_confirm_independently(self):
+        save_profile("u", self.profile, db_path=self.db)
+        self.turn(step("update_profile", weight_kg=81))
+        self.assertEqual(get_profile("u", db_path=self.db), self.profile)
+        confirm_pending_action("u", db_path=self.db)
+        self.assertEqual(get_profile("u", db_path=self.db), replace(self.profile, weight_kg=81))
+        self.turn(step("log_weight", weight_kg=80.5, date="2026-01-05"))
+        def read(name, **kwargs):
+            result = self.turn(step(name, **kwargs), {"content": "Вот данные."})
+            return result["tool_calls"][0]["result"]
+        self.assertFalse(read("get_weight_history")["weights"])
+        confirm_pending_action("u", db_path=self.db)
+        self.assertEqual(read("get_weight_history")["weights"][0]["weight_kg"], 80.5)
+        self.assertEqual(read("get_diary", date="2026-01-05")["diary"]["date"], "2026-01-05")
+        self.assertEqual(read("get_statistics", days=14)["statistics"]["days_count"], 14)
+        self.assertEqual(get_profile("u", db_path=self.db).weight_kg, 81)
+
+    def test_saved_composition_update_replaces_nutrition_basis(self):
+        key = save_prediction("u", apple().prediction, db_path=self.db)
+        response = {"product": "Яблоко с мёдом", "mass_g": 110, "mass_changed": True,
+                    "catalog_id": None, "per_100g": {"calories_kcal": 75, "protein_g": 0.3,
+                                                    "fat_g": 0.2, "carbs_g": 18}}
+        with patch("app.recognition.request_json", return_value=response):
+            result = self.turn(step("change_entry", kind="meal", entry_id=key, action="edit",
+                                    description="добавь 10 г мёда"))
+        self.assertIn("Яблоко с мёдом", result["reply"])
+        self.assertEqual(get_history("u", db_path=self.db)[0]["product"], "Яблоко")
+        confirm_pending_action("u", db_path=self.db)
+        self.turn(step("change_entry", kind="meal", entry_id=key, action="edit", amount=200))
+        confirm_pending_action("u", db_path=self.db)
+        saved, = get_history("u", db_path=self.db)
+        self.assertEqual(saved["product"], "Яблоко с мёдом")
+        self.assertEqual(saved["calories_kcal"], 150)
 
     def test_long_diary_keeps_totals_in_model_context(self):
         with transaction(self.db) as db:

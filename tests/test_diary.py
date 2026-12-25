@@ -374,6 +374,15 @@ class GemmaTests(TestCase):
         ]}, "finishReason": finish_reason}]}
         return BytesIO(json.dumps(response).encode("utf-8"))
 
+    def test_qwen_weekly_menu_uses_direct_json_model_only_for_menu(self):
+        self.env_file.write_text("NEURALDEEP_API_KEY=test\nNEURALDEEP_MODEL=qwen4-35b-a3b")
+        reply = {"choices": [{"finish_reason": "stop", "message": {"content": "{}"}}]}
+        self.urlopen.side_effect = [BytesIO(json.dumps(reply).encode()) for _ in range(2)]
+        gemma.request_json("Меню", operation="weekly_menu", max_tokens=8192)
+        gemma.request_json("Этикетка", operation="label_reading")
+        models = [json.loads(call.args[0].data)["model"] for call in self.urlopen.call_args_list]
+        self.assertEqual(models, ["qwen4-35b-a3b-noreason", "qwen4-35b-a3b"])
+
     def test_agent_rejects_abnormal_finish_instead_of_using_partial_reply(self):
         self.env_file.write_text("NEURALDEEP_API_KEY=test")
         for reason in ("content_filter", "error", "length", "tool_calls"):
