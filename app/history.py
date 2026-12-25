@@ -5,7 +5,7 @@ import math
 import sqlite3
 import threading
 from collections import defaultdict
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from contextlib import closing, contextmanager
 from datetime import date, datetime, time, timedelta, timezone, tzinfo
 from pathlib import Path
@@ -22,6 +22,7 @@ from .records import (
 
 DB_PATH = Path(__file__).resolve().parent.parent / "foodbalance.sqlite3"
 Database = str | Path | sqlite3.Connection
+OnSaved = Callable[[sqlite3.Connection, str], None]
 DEFAULT_TZ = "Europe/Moscow"
 
 SCHEMA = """
@@ -83,6 +84,12 @@ CREATE TABLE IF NOT EXISTS chat_sessions (
     summary TEXT NOT NULL DEFAULT '',
     summarized_through_rowid INTEGER NOT NULL DEFAULT 0,
     PRIMARY KEY (user_id, session_id)
+);
+CREATE TABLE IF NOT EXISTS telegram_input (
+    user_id TEXT PRIMARY KEY,
+    mode TEXT NOT NULL,
+    draft_id TEXT,
+    answers TEXT NOT NULL
 );
 CREATE TABLE IF NOT EXISTS chat_messages (
     message_id TEXT PRIMARY KEY NOT NULL,
@@ -320,7 +327,7 @@ def delete_plan(
         return cursor.rowcount > 0
 
 
-def _parse_entry_date(entry_date: date | str | None, tz_name: str = DEFAULT_TZ) -> str:
+def parse_entry_date(entry_date: date | str | None, tz_name: str = DEFAULT_TZ) -> str:
     if entry_date is None:
         return datetime.now(local_timezone(tz_name)).date().isoformat()
     if isinstance(entry_date, date):
@@ -333,6 +340,15 @@ def _parse_entry_date(entry_date: date | str | None, tz_name: str = DEFAULT_TZ) 
     raise ValueError("Укажи дату в формате ГГГГ-ММ-ДД.")
 
 
+def weight_on_day(user_id: str, day: str, *, db_path: Database) -> float | None:
+    if not _db_exists(db_path):
+        return None
+    with _open_history(db_path) as db:
+        row = db.execute("SELECT weight_kg FROM weight_log WHERE user_id=? AND entry_date=?",
+                         (user_id, day)).fetchone()
+    return row["weight_kg"] if row else None
+
+
 def save_weight(
     user_id: int | str,
     weight_kg: float,
@@ -343,7 +359,7 @@ def save_weight(
 ) -> dict:
     if isinstance(weight_kg, bool) or type(weight_kg) not in (int, float) or not math.isfinite(weight_kg) or not 20 <= weight_kg <= 400:
         raise ValueError("Вес должен быть числом от 20 до 400 кг.")
-    day = _parse_entry_date(entry_date, tz_name)
+    day = parse_entry_date(entry_date, tz_name)
     value = round(float(weight_kg), 2)
     with _open_history(db_path) as connection:
         connection.execute(
@@ -377,7 +393,7 @@ def get_weight_history(
 def delete_weight(
     user_id: int | str, entry_date: date | str, *, db_path: Database = DB_PATH
 ) -> bool:
-    day = _parse_entry_date(entry_date)
+    day = parse_entry_date(entry_date)
     if not _db_exists(db_path):
         return False
     with _open_history(db_path) as connection:
@@ -800,6 +816,14 @@ def apply_entry_change(db: sqlite3.Connection, user_id: str, change: EntryChange
             db.execute("DELETE FROM food_history WHERE user_id = ? AND entry_id = ?", key)
         else:
             db.execute("DELETE FROM workouts WHERE user_id = ? AND workout_id = ?", key)
+    elif kind == "meal" and "product" in after:
+        prediction = validate_prediction(after)
+        db.execute(
+            """UPDATE food_history SET product=?, mass_g=?, calories_kcal=?, protein_g=?, fat_g=?, carbs_g=?, bases_json=?
+               WHERE user_id=? AND entry_id=?""",
+            (prediction["product"], prediction["mass_g"], *(prediction[n] for n in NUTRIENTS),
+             json.dumps(change["bases"], allow_nan=False), *key),
+        )
     elif kind == "meal":
         db.execute(
             """UPDATE food_history SET mass_g=?, calories_kcal=?, protein_g=?, fat_g=?, carbs_g=?

@@ -47,6 +47,7 @@ from app.drafts import (
 )
 from app.history import DB_PATH, apply_entry_change, get_saved_targets, transaction
 from app.planning import merge_exclusions, plan_week_from_targets
+from app.guardrails import check_input
 from app.recognition import describe_meal, draft_from_label, estimate_photo, read_label
 from app.workouts import build_workout_entry
 
@@ -347,12 +348,14 @@ function ensureChatShell() {
   };
   cf.onsubmit = async e => {
     e.preventDefault();
-    const b = $('#chatsend');
+    const b = e.submitter || $('#chatsend');
+    const label = b.textContent;
+    const fd = new FormData(cf);
+    if (b.id === 'chatrevise') fd.set('revise_draft_id', b.value);
     b.disabled = true;
     b.textContent = 'Думаю…';
     chatError(null);
     try {
-      const fd = new FormData(cf);
       const r = await fetch('/api/chat', {method:'POST', headers:userHeaders(), body:fd});
       const res = await r.json();
       if (!r.ok) throw Error(res.error || 'Ошибка');
@@ -363,7 +366,7 @@ function ensureChatShell() {
       chatError(err);
     } finally {
       b.disabled = false;
-      b.textContent = 'Отправить';
+      b.textContent = label;
     }
   };
 }
@@ -382,6 +385,8 @@ function renderChat(d) {
   }
   const isMeal = action.kind === 'meal';
   const p = action.payload || {};
+  const canRevise = isMeal && !action.is_label;
+  const queue = (action.queue || []).map(item => item.payload.product || item.payload.activity_name || item.kind);
   const labelPartial = isMeal && action.is_label && !d.pending_hint && Object.keys(names).some(k => p[k] == null);
   const hint = d.pending_hint
     ? `<div class="notice" style="margin:6px 0">${esc(d.pending_hint)}</div>`
@@ -401,7 +406,10 @@ function renderChat(d) {
     ${hint}
     ${mealInputs}
     ${pendingDetails(action)}
+    ${queue.length ? `<div>Далее · ${esc(queue.join(', '))}</div>` : ''}
+    ${canRevise ? '<div class="muted">Напиши в поле сообщения, что заменить или добавить, и нажми «Пересчитать блюдо».</div>' : ''}
     <div class="actions" style="margin-top:10px">
+      ${canRevise ? `<button type="submit" form="chatform" class="secondary" id="chatrevise" value="${esc(action.draft_id)}">Пересчитать блюдо</button>` : ''}
       <button type="button" id="chatconfirm">Подтвердить и сохранить</button>
       <button type="button" class="secondary" id="chatcancel">Отменить</button>
     </div>
@@ -1057,9 +1065,18 @@ class Handler(BaseHTTPRequestHandler):
                 image_kind = fields.get("image_kind", ("", b"", ""))[1].decode().strip() or None
                 grams = _parse_optional_grams(fields.get("grams", ("", b"", ""))[1].decode())
                 filename, content, content_type = fields.get("image", ("", b"", ""))
+                revise_id = fields.get("revise_draft_id", ("", b"", ""))[1].decode().strip()
                 if image_kind and not (filename and content):
                     raise ValueError("Выбери файл изображения или смени вложение на «Без фото».")
-                if filename and content:
+                if revise_id:
+                    if filename and content:
+                        raise ValueError("Для правки состава отправь только текст.")
+                    res = chat_turn(
+                        user, message, expected_draft_id=revise_id,
+                        direct_tool={"id": "edit", "name": "revise_meal",
+                                     "arguments": {"description": check_input(message).text}},
+                    )
+                elif filename and content:
                     suffix = Path(filename).suffix.lower()
                     if suffix not in {".jpg", ".jpeg", ".png"} or content_type not in {"image/jpeg", "image/png"}:
                         raise ValueError("Нужен файл JPEG или PNG.")

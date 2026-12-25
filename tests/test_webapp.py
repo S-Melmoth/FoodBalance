@@ -299,6 +299,44 @@ class WebappTests(TestCase):
             self.assertEqual(data["reply"], "Привет!")
             mock_turn.assert_called_once_with("local", "Привет", grams=None)
 
+    def test_chat_revises_open_meal_with_or_without_edit_button(self):
+        def send(message, **fields):
+            raw, ctype = _multipart({"message": message, **fields})
+            req = Request(self.base + "/api/chat", data=raw, headers={"Content-Type": ctype})
+            with urlopen(req) as resp:
+                return json.loads(resp.read())
+
+        correction = "Шакшука с беконом и цельнозерновым хлебом, маленький раф на сливках"
+        model_call = {"tool_calls": [{"name": "preview_meal", "arguments": {"description": correction}}]}
+        revision = {
+            "product": "Шакшука с беконом, хлебом и рафом", "mass_g": 600, "mass_changed": True,
+            "mass_estimated": True, "catalog_id": None, "additional_items": [],
+            "per_100g": {"calories_kcal": 140, "protein_g": 6, "fat_g": 8, "carbs_g": 11},
+            "ingredients": [
+                {"name": "Шакшука с беконом и хлебом", "evidence": "visible", "mass_g": 400,
+                 "calories_kcal": 640, "protein_g": 32, "fat_g": 40, "carbs_g": 38},
+                {"name": "Раф", "evidence": "visible", "mass_g": 200,
+                 "calories_kcal": 200, "protein_g": 4, "fat_g": 8, "carbs_g": 28},
+            ],
+        }
+        with patch.object(webapp, "chat_turn", partial(webapp.chat_turn, db_path=self.db)), \
+                patch("app.agent.request_agent_step", return_value=model_call) as agent, \
+                patch("app.recognition.request_json", return_value=revision) as recognition:
+            send("2 яйца")
+            result = send(correction)
+            self.assertEqual(result["tool_calls"][0]["tool"], "revise_meal")
+            draft = result["pending_action"]
+            self.assertEqual(draft["payload"]["calories_kcal"], 840)
+            self.assertFalse(draft.get("queue"))
+            amended = send("там ещё маленький раф на сливках", revise_draft_id=draft["draft_id"])
+            self.assertEqual(amended["pending_action"]["payload"]["calories_kcal"], 840)
+            self.assertFalse(amended["pending_action"].get("queue"))
+            self.assertIn("Раф", recognition.call_args.args[0])
+            agent.assert_called_once()
+            with self.assertRaises(HTTPError):
+                send("без хлеба", revise_draft_id=draft["draft_id"])
+            self.assertEqual(recognition.call_count, 2)
+
     def test_weights_stats_plan_delete_and_user_isolation(self):
         status, html = self._get("/")
         self.assertEqual(status, 200)

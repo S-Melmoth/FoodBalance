@@ -1,22 +1,30 @@
 """Agent tools prepare results and drafts without changing the diary."""
 
 from dataclasses import asdict, dataclass
+from datetime import date
 from pathlib import Path
 from typing import cast
 from uuid import uuid4
 
 from .drafts import Draft, entry_change, preference_change, rescale_workout, restore_meal
-from .history import get_daily_summary, get_plans, get_profile, get_saved_targets
-from .nutrition import Activity, Goal, Questionnaire, Sex, daily_targets, is_finite_number
+from .history import (
+    diary_entry, get_daily_summary, get_period_stats, get_plans, get_profile, get_saved_targets,
+    get_weight_history, parse_entry_date, weight_on_day,
+)
+from .nutrition import Activity, Goal, NUTRIENTS, Questionnaire, Sex, daily_targets, is_finite_number
 from .planning import merge_exclusions, plan_week_from_targets
+from .portions import household_meal
 from .recognition import (
     ESTIMATED_MASS_NOTE,
     FoodLabel,
+    LabelDetected,
     MealDraft,
+    NutritionBasis,
     describe_meal,
     estimate_photo,
     read_label,
     revise_meal,
+    without_ingredient,
 )
 from .records import PendingMeal, WeekPlan
 from .references import list_workout_activities, lookup_guidelines
@@ -30,9 +38,14 @@ class ToolContext:
     image_path: str | Path | None
     image_kind: str | None
     grams: float | None
+    from_profile_form: bool = False
 
 
 ToolResult = tuple[dict, Draft | None]
+
+
+class DuplicatePositionError(ValueError):
+    """An extra meal is already present in the active portion or its queue."""
 
 
 def _preference(raw: object, saved: str) -> str:
@@ -95,15 +108,18 @@ def _preview_meal(args: dict, ctx: ToolContext) -> ToolResult:
         description = str(args.get("description") or "").strip()
         if not description:
             raise ValueError("Нужно описание блюда (description).")
-        draft = describe_meal(description).with_portion_mass(grams)
+        draft = (household_meal(description) or describe_meal(description)).with_portion_mass(grams)
     elif ctx.image_path is None:
         raise ValueError("Изображение не приложено. Попроси пользователя загрузить фото.")
     else:
         note = str(args.get("description") or "").strip()
         extra = {"note": note} if note else {}
         if kind == "photo":
-            draft = estimate_photo(ctx.image_path, mass_g=grams, **extra)
-        else:
+            try:
+                draft = estimate_photo(ctx.image_path, mass_g=grams, detect_label=True, **extra)
+            except LabelDetected:
+                kind = "label"
+        if kind == "label":
             try:
                 label = read_label(ctx.image_path, **extra)
             except RuntimeError:
@@ -112,6 +128,8 @@ def _preview_meal(args: dict, ctx: ToolContext) -> ToolResult:
             draft = label.portion(grams)
 
     pending = _meal_action(draft, is_label=kind == "label")
+    if kind == "label":
+        pending["label_columns"] = asdict(label)
     if draft.additional:
         pending["queue"] = [_meal_action(item) for item in draft.additional]
     return {
@@ -136,6 +154,9 @@ def _meal_action(draft: MealDraft, *, is_label: bool = False) -> PendingMeal:
         "source": draft.source,
         "bases": [asdict(basis) for basis in draft.bases],
         "from_text": draft.from_text,
+        "mass_estimated": ESTIMATED_MASS_NOTE in draft.notes or draft.source == "Оценка по фото",
+        "confidence": draft.confidence,
+        "alternative": draft.alternative,
     }
 
 
@@ -152,7 +173,7 @@ def _replace_pending(pending: Draft, updated: Draft) -> Draft:
     """Keep the draft queue and always assign a fresh ID when revising the active draft."""
     result = updated.copy()
     result["draft_id"] = uuid4().hex
-    if pending.get("queue"):
+    if pending.get("queue") and "queue" not in updated:
         result["queue"] = pending["queue"]
     return result
 
@@ -165,7 +186,17 @@ def _correct_label(args: dict, pending: PendingMeal) -> PendingMeal:
     if args.get("values") is not None:
         if not isinstance(args["values"], str):
             raise ValueError("Укажи четыре числа с упаковки на 100 г.")
-        meal = FoodLabel.from_values(product, args["values"]).draft(effective_grams)
+        values = args["values"].split()
+        columns = pending.get("label_columns", {})
+        per_100g = columns.get("per_100g")
+        if per_100g and len(values) == 1:
+            nutrients = per_100g["nutrients"]
+            missing = [key for key in NUTRIENTS if nutrients[key] is None]
+            if len(missing) == 1:
+                values = [values[0] if key == missing[0] else str(nutrients[key]) for key in NUTRIENTS]
+        label = FoodLabel.from_values(product, " ".join(values))
+        serving = NutritionBasis(**columns["per_serving"]) if columns.get("per_serving") else None
+        meal = FoodLabel(product, label.per_100g, serving).draft(effective_grams)
     else:
         if not product and grams is None:
             raise ValueError("Напиши название продукта.")
@@ -177,7 +208,31 @@ def _correct_label(args: dict, pending: PendingMeal) -> PendingMeal:
         if not changes:
             raise ValueError("Укажи название, массу или значения на 100 г.")
         meal = meal.corrected(changes)
-    return cast(PendingMeal, _replace_pending(pending, _meal_action(meal, is_label=True)))
+    updated = _meal_action(meal, is_label=True)
+    columns = pending.get("label_columns", {}).copy()
+    columns["product"] = meal.prediction["product"]
+    if args.get("values") is not None:
+        columns["per_100g"] = asdict(label.per_100g)
+    updated["label_columns"] = columns
+    return cast(PendingMeal, _replace_pending(pending, updated))
+
+
+def _refresh_label(ctx: ToolContext, pending: PendingMeal) -> PendingMeal:
+    if ctx.image_path is None:
+        raise ValueError("Пришли фото таблицы КБЖУ.")
+    label = read_label(ctx.image_path)
+    old = pending["payload"]
+    if not label.bases:
+        raise ValueError("Таблица не читается. Пришли фото крупнее или введи цифры вручную.")
+    if old["product"] and label.product and label.product.casefold() != old["product"].casefold():
+        raise ValueError("На фото другое название. Проверь упаковку или начни новый черновик.")
+    columns = pending.get("label_columns", {})
+    per_100g = label.per_100g or (NutritionBasis(**columns["per_100g"]) if columns.get("per_100g") else None)
+    serving = label.per_serving or (NutritionBasis(**columns["per_serving"]) if columns.get("per_serving") else None)
+    label = FoodLabel(label.product or old["product"], per_100g, serving)
+    updated = _meal_action(label.portion(old["mass_g"]), is_label=True)
+    updated["label_columns"] = asdict(label)
+    return cast(PendingMeal, _replace_pending(pending, updated))
 
 
 def _revise_meal(args: dict, pending: PendingMeal) -> PendingMeal:
@@ -186,7 +241,27 @@ def _revise_meal(args: dict, pending: PendingMeal) -> PendingMeal:
         raise ValueError("Уточни состав блюда.")
     current = pending["payload"]
     previous = pending.get("revisions", [])
-    meal, mass_changed = revise_meal(current, pending.get("ingredients", []), note, previous_corrections=previous)
+    queue = pending.get("queue", [])
+    queued_items = [
+        item["payload"]["product"] for item in queue
+        if item["kind"] == "meal" and item["payload"]["product"]
+    ]
+    if args.get("append"):
+        # The user explicitly chose a separate position. Keep the active meal intact.
+        addition = household_meal(note) or describe_meal(note)
+        updated = pending.copy()
+        added = [_meal_action(item) for item in (addition, *addition.additional)]
+        _check_new_positions(pending, added, queued_items)
+        updated["queue"] = [*queue, *added]
+        return cast(PendingMeal, _replace_pending(pending, updated))
+    if args.get("replace"):
+        meal = household_meal(note) or describe_meal(note)
+        mass_changed = bool(meal.additional)
+    else:
+        meal, mass_changed = revise_meal(
+            current, pending.get("ingredients", []), note,
+            previous_corrections=previous, queued_items=queued_items,
+        )
     explicit_grams = args.get("grams")
     if explicit_grams is not None:
         mass = explicit_grams
@@ -194,13 +269,36 @@ def _revise_meal(args: dict, pending: PendingMeal) -> PendingMeal:
         mass = meal.prediction["mass_g"]
     else:
         mass = current["mass_g"]
-    if mass is not None:
+    if mass is not None and (explicit_grams is not None or mass != meal.prediction["mass_g"]):
         meal = meal.corrected({"mass_g": mass})
     updated = _meal_action(meal)
+    if meal.additional:
+        added = [_meal_action(item) for item in meal.additional]
+        _check_new_positions(updated, added, queued_items)
+        updated["queue"] = [*added, *queue]
+    updated["clarified"] = True
+    if not mass_changed:
+        updated["mass_estimated"] = pending.get("mass_estimated", False) and explicit_grams is None
     updated["revisions"] = [*previous, note.strip()]
-    if explicit_grams is None and not mass_changed and ESTIMATED_MASS_NOTE in pending["notes"]:
+    if (
+        explicit_grams is None and not mass_changed
+        and ESTIMATED_MASS_NOTE in pending["notes"] and ESTIMATED_MASS_NOTE not in updated["notes"]
+    ):
         updated["notes"].append(ESTIMATED_MASS_NOTE)
     return cast(PendingMeal, _replace_pending(pending, updated))
+
+
+def _check_new_positions(main: PendingMeal, added: list[PendingMeal], queued_items: list[str]) -> None:
+    names = [main["payload"]["product"], *queued_items]
+    names.extend(item["name"] for item in main.get("ingredients", []))
+    included = {name.casefold() for name in names if name}
+    for item in added:
+        name = item["payload"]["product"]
+        if not name:
+            raise ValueError("Уточни название дополнительной позиции.")
+        if name.casefold() in included:
+            raise DuplicatePositionError(f"«{name}» уже есть в составе или очереди. Уточни, что нужно заменить.")
+        included.add(name.casefold())
 
 
 def _update_preferences(args: dict, ctx: ToolContext) -> ToolResult:
@@ -208,6 +306,8 @@ def _update_preferences(args: dict, ctx: ToolContext) -> ToolResult:
     if not profile:
         raise ValueError("Сначала заполни анкету и сохрани цели.")
     preferences = _preference(args.get("food_preferences"), profile.food_preferences)
+    if args.get("add_preferences"):
+        preferences = merge_exclusions(preferences, args["add_preferences"])
     exclusions = merge_exclusions(profile.food_exclusions, args.get("add_exclusions", ""))
     if args.get("clear_exclusions") is True:
         if args.get("add_exclusions"):
@@ -244,7 +344,7 @@ def _calculate_targets(args: dict, ctx: ToolContext) -> ToolResult:
         food_preferences=_preference(preferences, existing.food_preferences if existing else ""),
         food_exclusions=_preference(exclusions, existing.food_exclusions if existing else ""),
     )
-    if existing and (
+    if existing and not ctx.from_profile_form and (
         answers.food_preferences != existing.food_preferences
         or answers.food_exclusions != existing.food_exclusions
     ):
@@ -264,8 +364,8 @@ def _calculate_targets(args: dict, ctx: ToolContext) -> ToolResult:
         "payload": {
             "profile": profile,
             "daily_targets": targets,
-            "prefs_provided": existing is None and preferences is not None,
-            "excl_provided": existing is None and exclusions is not None,
+            "prefs_provided": (existing is None or ctx.from_profile_form) and preferences is not None,
+            "excl_provided": (existing is None or ctx.from_profile_form) and exclusions is not None,
         },
         "notes": ["Расчет по формуле Миффлина–Сан Жеора (справочный ориентир)."],
     }
@@ -283,6 +383,8 @@ def _draft_week_plan(args: dict, ctx: ToolContext) -> ToolResult:
         raise ValueError("Цели КБЖУ еще не сохранены. Сначала заполни анкету и сохрани цели.")
     profile = get_profile(ctx.user_id, db_path=ctx.db_path)
     preferences = _preference(args.get("food_preferences"), profile.food_preferences if profile else "")
+    if args.get("add_preferences"):
+        preferences = merge_exclusions(preferences, args["add_preferences"])
     exclusions = merge_exclusions(profile.food_exclusions if profile else "", args.get("food_exclusions") or "")
     plan = plan_week_from_targets(targets, food_preferences=preferences, food_exclusions=exclusions)
     pending: Draft = {
@@ -315,6 +417,23 @@ def _draft_workout(args: dict, ctx: ToolContext) -> ToolResult:
 
 
 def _change_entry(args: dict, ctx: ToolContext) -> ToolResult:
+    if args.get("description"):
+        if args.get("kind") != "meal" or args.get("action") != "edit":
+            raise ValueError("Состав можно менять только у блюда.")
+        before = diary_entry(ctx.user_id, "meal", args["entry_id"], db_path=ctx.db_path)
+        current = {key: before[key] for key in ("product", "mass_g", *NUTRIENTS)}
+        revised = _revise_meal(
+            {"description": args["description"], "grams": args.get("amount")},
+            {"kind": "meal", "payload": current, "notes": []},
+        )
+        if not revised["payload"]["mass_g"] or revised["payload"]["calories_kcal"] is None:
+            raise ValueError("Уточни массу и состав блюда.")
+        change = {"kind": "meal", "entry_id": args["entry_id"], "before": before,
+                  "after": revised["payload"], "bases": revised["bases"]}
+        draft = {"kind": "change", "payload": change, "notes": []}
+        if revised.get("queue"):
+            draft["queue"] = revised["queue"]
+        return {"draft_created": True, "pending_kind": "change"}, draft
     draft = entry_change(
         ctx.user_id,
         args["kind"],
@@ -326,7 +445,33 @@ def _change_entry(args: dict, ctx: ToolContext) -> ToolResult:
     return {"draft_created": True, "pending_kind": "change"}, draft
 
 
+def _log_weight(args: dict, ctx: ToolContext) -> ToolResult:
+    value = args.get("weight_kg")
+    if not is_finite_number(value) or not 20 <= value <= 400:
+        raise ValueError("Укажи вес от 20 до 400 кг.")
+    day = parse_entry_date(args.get("date"))
+    data = {"entry_date": day, "weight_kg": round(value, 2),
+            "before": weight_on_day(ctx.user_id, day, db_path=ctx.db_path)}
+    return {"draft_created": True, "pending_kind": "weight"}, {"kind": "weight", "payload": data, "notes": []}
+
+
+def _update_profile(args: dict, ctx: ToolContext) -> ToolResult:
+    profile = get_profile(ctx.user_id, db_path=ctx.db_path)
+    if not profile:
+        raise ValueError("Сначала заполни профиль.")
+    fields = ("age_years", "sex", "height_cm", "weight_kg", "goal", "activity")
+    if not args or args.keys() - set(fields):
+        raise ValueError("Уточни, какой параметр профиля изменить.")
+    return _calculate_targets({key: args.get(key, getattr(profile, key)) for key in fields}, ctx)
+
+
+READ_TOOLS = {"get_user_state", "lookup_guidelines", "list_workout_activities",
+              "get_diary", "get_statistics", "get_weight_history"}
+
+
 DRAFT_TOOLS = {
+    "log_weight": _log_weight,
+    "update_profile": _update_profile,
     "change_entry": _change_entry,
     "preview_meal": _preview_meal,
     "calculate_targets": _calculate_targets,
@@ -337,6 +482,40 @@ DRAFT_TOOLS = {
 
 
 def execute_tool(name: str, args: dict, ctx: ToolContext, pending: Draft | None) -> ToolResult:
+    if name == "refresh_label":
+        if not pending or pending["kind"] != "meal" or not pending.get("is_label"):
+            raise ValueError("Нет этикетки для уточнения.")
+        updated = _refresh_label(ctx, pending)
+        return {"prediction": updated["payload"]}, updated
+    if name == "review_meal":
+        if not pending or pending["kind"] != "meal" or pending.get("is_label"):
+            raise ValueError("Нет блюда для уточнения.")
+        updated = pending.copy()
+        if args.get("exclude"):
+            meal = without_ingredient(
+                restore_meal(pending), pending["ingredients"], args["exclude"],
+                estimated=pending.get("mass_estimated", False),
+            )
+            updated = _meal_action(meal)
+            updated["mass_estimated"] = pending.get("mass_estimated", False)
+            updated["revisions"] = [*pending.get("revisions", []), f"Без {args['exclude']}"]
+        if args.get("keep_weight"):
+            updated["weight_accepted"] = True
+        if args.get("clarified"):
+            updated["clarified"] = True
+        return {"prediction": updated["payload"]}, _replace_pending(pending, updated)
+    if name == "get_diary":
+        day = date.fromisoformat(parse_entry_date(args.get("date")))
+        return {"diary": get_daily_summary(ctx.user_id, target_date=day, db_path=ctx.db_path)}, None
+    if name == "get_statistics":
+        end = date.fromisoformat(parse_entry_date(args.get("end_date")))
+        stats = get_period_stats(ctx.user_id, days=args.get("days", 7), end_date=end, db_path=ctx.db_path)
+        return {"statistics": stats}, None
+    if name == "get_weight_history":
+        limit = args.get("limit", 30)
+        if type(limit) is not int or not 1 <= limit <= 90:
+            raise ValueError("Выбери от 1 до 90 измерений.")
+        return {"weights": get_weight_history(ctx.user_id, limit=limit, db_path=ctx.db_path)}, None
     if name == "get_user_state":
         return _get_user_state(ctx)
     if name == "lookup_guidelines":
@@ -376,6 +555,9 @@ def execute_tool(name: str, args: dict, ctx: ToolContext, pending: Draft | None)
         updated = pending.copy()
         updated["payload"] = meal.prediction
         updated["notes"] = [note for note in pending["notes"] if note != ESTIMATED_MASS_NOTE]
+        updated["mass_estimated"] = bool(args.get("measure"))
+        updated["weight_accepted"] = False
+        updated["measure"] = args.get("measure", "")
         updated = _replace_pending(pending, updated)
         return {"prediction": meal.prediction}, updated
     if name not in DRAFT_TOOLS:

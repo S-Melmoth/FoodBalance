@@ -6,9 +6,8 @@ import os
 import shlex
 import sqlite3
 import sys
-from collections.abc import Mapping
 from dataclasses import asdict
-from datetime import date, datetime
+from datetime import date
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import cast
@@ -36,6 +35,9 @@ from app import (
     save_prediction,
     save_weight,
 )
+from app.display import (
+    FIELDS, format_meal, format_moscow_time, format_nutrition, format_stats, format_today, format_week,
+)
 from app.drafts import (
     Draft,
     entry_change,
@@ -45,118 +47,16 @@ from app.drafts import (
     save_targets,
     save_week,
 )
-from app.history import DB_PATH, apply_entry_change, get_saved_targets, local_timezone, transaction
+from app.history import DB_PATH, apply_entry_change, get_saved_targets, transaction
 from app.nutrition import Activity, Goal, Sex
-from app.planning import WEEKDAYS, merge_exclusions, plan_week_from_targets
+from app.planning import merge_exclusions, plan_week_from_targets
 from app.recognition import (
     MealDraft,
     draft_from_label,
     estimate_photo,
     validate_prediction,
 )
-from app.records import DailySummary, Prediction, WeekPlan
-from app.workouts import WORKOUT_KINDS
-
-MEALS = {"breakfast": "Завтрак", "lunch": "Обед", "dinner": "Ужин"}
-WEEKDAY_NAMES = dict(zip(WEEKDAYS, (
-    "Понедельник", "Вторник", "Среда", "Четверг", "Пятница", "Суббота", "Воскресенье",
-), strict=True))
-FIELDS = {
-    "mass_g": ("Масса", "г"),
-    "calories_kcal": ("Энергия", "ккал"),
-    "protein_g": ("Белки", "г"),
-    "fat_g": ("Жиры", "г"),
-    "carbs_g": ("Углеводы", "г"),
-}
-
-
-def _number(value: float | None, unit: str) -> str:
-    if value is None:
-        return "—"
-    formatted = f"{round(value)}" if unit == "ккал" else f"{round(value, 1):g}"
-    return f"{formatted} {unit}"
-
-
-def _nutrition(values: Mapping) -> str:
-    return " · ".join(
-        f"{label} {_number(values.get(field), unit)}"
-        for field, (label, unit) in FIELDS.items()
-        if field != "mass_g"
-    )
-
-
-def _format_moscow_time(iso_timestamp: str) -> str:
-    timestamp = datetime.fromisoformat(iso_timestamp).astimezone(local_timezone())
-    return timestamp.strftime("%d.%m.%Y в %H:%M МСК")
-
-
-def _show_meal(prediction: Prediction) -> None:
-    print(f"{prediction['product'] or 'Продукт не распознан'} · {_number(prediction['mass_g'], 'г')}")
-    print(_nutrition(prediction))
-
-
-def _plural(n: int, one: str, few: str, many: str) -> str:
-    if 11 <= abs(n) % 100 <= 14:
-        return many
-    last_digit = abs(n) % 10
-    if last_digit == 1:
-        return one
-    if 2 <= last_digit <= 4:
-        return few
-    return many
-
-
-def _missing_warning(missing_counts: dict | None) -> str:
-    if not missing_counts:
-        return ""
-    labels = {"calories_kcal": "калории", "protein_g": "белки", "fat_g": "жиры", "carbs_g": "углеводы"}
-    parts = [f"{label} ({missing_counts[key]})" for key, label in labels.items() if missing_counts.get(key)]
-    if not parts:
-        return ""
-    return "Внимание: не во всех блюдах указаны " + ", ".join(parts) + ". Итоги и остаток могут быть неточными."
-
-
-def _show_daily_summary(summary: DailySummary) -> None:
-    day_label = date.fromisoformat(summary["date"]).strftime("%d.%m.%Y")
-    count = len(summary["entries"])
-    print(f"\nИтого за {day_label} ({count} {_plural(count, 'блюдо', 'блюда', 'блюд')}) · {_nutrition(summary['totals'])}")
-    warning = _missing_warning(summary.get("missing_counts"))
-    if warning:
-        print(warning)
-    workouts = summary.get("workouts") or []
-    burned = float(summary.get("burned_kcal") or 0.0)
-    if workouts:
-        count = len(workouts)
-        label = _plural(count, "тренировка", "тренировки", "тренировок")
-        print(f"Тренировки ({count} {label}) · сожжено ~{round(burned)} ккал")
-    if summary["targets"] is not None and summary["remaining"] is not None:
-        print(f"Дневная цель · {_nutrition(summary['targets'])}")
-        if workouts:
-            print(f"Остаток к цели (с учетом дополнительных тренировок) · {_nutrition(summary['remaining'])}")
-        else:
-            print(f"Остаток к цели · {_nutrition(summary['remaining'])}")
-
-
-def _show_week(plan: WeekPlan) -> None:
-    print("Дневные ориентиры · " + _nutrition(plan["daily_targets"]))
-    if plan.get("excluded_foods"):
-        print("Исключено · " + ", ".join(plan["excluded_foods"]))
-    elif plan.get("excluded_notes"):
-        print("Исключения из анкеты · " + plan["excluded_notes"])
-
-    for fallback, day in zip(WEEKDAYS, plan["days"], strict=False):
-        print(f"\n{WEEKDAY_NAMES[day.get('weekday', fallback)]}")
-        for meal, label in MEALS.items():
-            portions = ", ".join(f"{item['name']} ({item['mass_g']:g} г)" for item in day["meals"][meal])
-            print(f"  {label} · {portions}")
-            meal_totals = day.get("meal_totals", {}).get(meal)
-            if meal_totals is not None:
-                print(f"    {_nutrition(meal_totals)}")
-        difference = round(day["difference_from_target"]["calories_kcal"])
-        print(f"  Итого за день · {_nutrition(day['totals'])} · {difference:+d} ккал к цели")
-        if day.get("within_calorie_tolerance") is False:
-            print("  Калорийность вне целевого диапазона. Проверь порции.")
-
+from app.records import WeekPlan
 
 def _select(title: str, options: dict[str, str]) -> str:
     print(title)
@@ -238,7 +138,7 @@ def _prompt_with_default(prompt: str, saved: str) -> str:
 
 def _review_meal(draft: MealDraft, args: argparse.Namespace, *, more: bool = False) -> None:
     while True:
-        _show_meal(draft.prediction)
+        print(format_meal(draft.prediction))
         has_name = draft.prediction["product"] is not None
         enter = "пропустить" if more else "завершить"
         prompt = f"[и]справить, [Enter] {enter} > "
@@ -319,16 +219,16 @@ def _parse_user_path(raw: str) -> Path:
 def _label_draft(image: Path, grams: float | None, note: str) -> MealDraft:
     label = read_label(image, note=note) if note else read_label(image)
     if label.per_100g:
-        print("На 100 г · " + _nutrition(label.per_100g.nutrients))
+        print("На 100 г · " + format_nutrition(label.per_100g.nutrients))
     if label.per_serving:
         mass = label.per_serving.mass_g
         portion = f" ({mass:g} г)" if mass is not None else ""
-        print(f"На порцию{portion} · " + _nutrition(label.per_serving.nutrients))
+        print(f"На порцию{portion} · " + format_nutrition(label.per_serving.nutrients))
     if grams is None:
         grams = _optional_grams("Сколько съедено, г (Enter — использовать порцию с этикетки, если есть) > ")
     draft, estimate, _ = draft_from_label(label, grams)
     if estimate:
-        print("По названию (ориентировочно) на 100 г · " + _nutrition(estimate))
+        print("По названию (ориентировочно) на 100 г · " + format_nutrition(estimate))
     if not draft.notes:
         print("Проверь рассчитанные значения КБЖУ перед сохранением.")
     return draft
@@ -383,7 +283,7 @@ def _run_add(args: argparse.Namespace) -> None:
 
 def _run_targets(args: argparse.Namespace) -> None:
     answers, targets = _questionnaire()
-    print("Дневные ориентиры · " + _nutrition(targets))
+    print("Дневные ориентиры · " + format_nutrition(targets))
     if _confirm("Сохранить результат"):
         with transaction(args.db) as db:
             save_targets(db, args.user, answers)
@@ -416,7 +316,7 @@ def _run_week(args: argparse.Namespace) -> None:
         print("Сначала рассчитаем дневные цели КБЖУ.")
         answers, targets = _questionnaire()
     else:
-        print("Используем сохраненные дневные цели · " + _nutrition(targets))
+        print("Используем сохраненные дневные цели · " + format_nutrition(targets))
 
     saved_prefs = profile.food_preferences if profile else ""
     saved_excl = profile.food_exclusions if profile else ""
@@ -429,7 +329,7 @@ def _run_week(args: argparse.Namespace) -> None:
     extra = input("Что дополнительно исключить на эту неделю? (Enter — пропустить) > ")
     exclusions = merge_exclusions(saved_excl, extra)
     payload = plan_week_from_targets(targets, food_preferences=preferences, food_exclusions=exclusions)
-    _show_week(payload)
+    print(format_week(payload))
     if not _confirm("Сохранить меню и анкету" if answers else "Сохранить меню"):
         return
     plan: WeekPlan = {**payload, "food_preferences": preferences, "food_exclusions": exclusions}
@@ -450,26 +350,7 @@ def _run_today(args: argparse.Namespace) -> None:
         except ValueError:
             raise ValueError("Укажи дату в формате ГГГГ-ММ-ДД, например 2026-12-03.") from None
     summary = get_daily_summary(args.user, target_date=target_date, db_path=args.db)
-    workouts = summary.get("workouts") or []
-    if not summary["entries"] and not workouts:
-        day_label = date.fromisoformat(summary["date"]).strftime("%d.%m.%Y")
-        print(f"За {day_label} записей пока нет.")
-        if summary["targets"] is not None:
-            print("Дневная цель · " + _nutrition(summary["targets"]))
-        return
-    for entry in summary["entries"]:
-        print(_format_moscow_time(entry["created_at"]))
-        _show_meal(entry)
-        if "entry_id" in entry:
-            print("ID:", entry["entry_id"])
-    for workout in workouts:
-        print("ID:", workout["workout_id"])
-        kind_label = WORKOUT_KINDS.get(workout["kind"], workout["kind"])
-        print(
-            f"{_format_moscow_time(workout['created_at'])} · {kind_label}: "
-            f"{workout['activity_name']} · {workout['duration_min']:g} мин · ~{round(workout['estimated_kcal'])} ккал"
-        )
-    _show_daily_summary(summary)
+    print(format_today(summary))
 
 
 def _run_weight(args: argparse.Namespace) -> None:
@@ -498,26 +379,7 @@ def _run_weight(args: argparse.Namespace) -> None:
 
 def _run_stats(args: argparse.Namespace) -> None:
     stats = get_period_stats(args.user, days=args.days, db_path=args.db)
-    start_label = date.fromisoformat(stats["start_date"]).strftime("%d.%m.%Y")
-    end_label = date.fromisoformat(stats["end_date"]).strftime("%d.%m.%Y")
-    print(f"Статистика за {stats['days_count']} дн. ({start_label} — {end_label})")
-    print(
-        f"Дней с записями: {stats['logged_days']} из {stats['days_count']} · "
-        f"Тренировок: {stats['total_workouts']} · Сожжено: ~{round(stats['total_burned_kcal'])} ккал"
-    )
-    print("Среднее в день (по заполненным дням) · " + _nutrition(stats["averages"]))
-    if stats["targets"] is not None:
-        print("Дневная цель · " + _nutrition(stats["targets"]))
-    for day in reversed(stats["days"]):
-        if not day["entries_count"] and not day["workouts_count"]:
-            continue
-        day_label = date.fromisoformat(day["date"]).strftime("%d.%m")
-        kcal = f"{round(day['totals']['calories_kcal'])} ккал" if day["entries_count"] else "—"
-        miss = " *" if day["missing_counts"]["calories_kcal"] else ""
-        wk = f" · тренировки −{round(day['burned_kcal'])} ккал" if day["burned_kcal"] else ""
-        print(f"  {day_label} · {kcal}{miss}{wk}")
-    if any(d["missing_counts"]["calories_kcal"] for d in stats["days"]):
-        print("* В этот день есть блюда без указанной калорийности.")
+    print(format_stats(stats))
 
 
 def _parse_chat_attachment(raw: str) -> tuple[str, Path, float | None, str]:
@@ -546,7 +408,7 @@ def _show_pending(pending: Draft | None, reply: str = "") -> None:
     if summary not in reply:
         print("Черновик: " + summary)
     if pending["kind"] == "week_plan":
-        _show_week(pending["payload"])
+        print(format_week(pending["payload"]))
     question = missing_meal_info(pending)
     if question:
         if question not in reply:
@@ -623,20 +485,20 @@ def _run_plans(args: argparse.Namespace) -> None:
     summary = get_daily_summary(args.user, db_path=args.db)
     latest_target_plan = next((p for p in plans if p["kind"] == "targets"), None) or plans[0]
     if summary["targets"] is not None and summary["remaining"] is not None:
-        print(f"{_format_moscow_time(latest_target_plan['created_at'])} · Текущие дневные цели")
-        print(f"Цель на день · {_nutrition(summary['targets'])}")
-        print(f"Съедено сегодня · {_nutrition(summary['totals'])}")
+        print(f"{format_moscow_time(latest_target_plan['created_at'])} · Текущие дневные цели")
+        print(f"Цель на день · {format_nutrition(summary['targets'])}")
+        print(f"Съедено сегодня · {format_nutrition(summary['totals'])}")
         if summary["burned_kcal"]:
-            print(f"Остаток к цели (с учётом тренировок) · {_nutrition(summary['remaining'])}")
+            print(f"Остаток к цели (с учётом тренировок) · {format_nutrition(summary['remaining'])}")
         else:
-            print(f"Остаток к цели · {_nutrition(summary['remaining'])}")
+            print(f"Остаток к цели · {format_nutrition(summary['remaining'])}")
 
     for plan in plans:
         if plan["kind"] == "week":
-            print(f"\n{_format_moscow_time(plan['created_at'])} · Недельное меню")
+            print(f"\n{format_moscow_time(plan['created_at'])} · Недельное меню")
             if "plan_id" in plan:
                 print("ID:", plan["plan_id"])
-            _show_week(plan["payload"])
+            print(format_week(plan["payload"]))
 
 
 def _demo() -> None:
@@ -650,7 +512,7 @@ def _demo() -> None:
         save_prediction("demo", prediction, db_path=db)
         receipt, = get_history("demo", db_path=db)
         print("Пример записи в дневнике")
-        _show_meal(receipt)
+        print(format_meal(receipt))
 
     answers = Questionnaire(30, "female", 168, 68, "maintain", "moderate", excluded_food_ids=("walnuts",))
     first_day = {
@@ -664,7 +526,7 @@ def _demo() -> None:
         "dinner": [["tuna_pasta", 550], ["broccoli", 100]],
     }
     print("\nПример недельного меню")
-    _show_week(plan_week(answers, respond=lambda _: {"days": [first_day, second_day] * 3 + [first_day]}))
+    print(format_week(plan_week(answers, respond=lambda _: {"days": [first_day, second_day] * 3 + [first_day]})))
 
 
 def _build_parser() -> argparse.ArgumentParser:

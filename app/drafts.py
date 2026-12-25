@@ -8,6 +8,7 @@ from pathlib import Path
 
 from .history import (
     DB_PATH,
+    OnSaved,
     append_chat_message,
     apply_entry_change,
     diary_bases,
@@ -19,6 +20,8 @@ from .history import (
     save_prediction,
     save_profile,
     save_workout,
+    save_weight,
+    weight_on_day,
     set_pending_action,
     transaction,
 )
@@ -91,6 +94,10 @@ def restore_meal(action: PendingMeal) -> MealDraft:
 def format_pending_summary(action: Draft | None) -> str:
     if not action:
         return ""
+    if action["kind"] == "weight":
+        data = action["payload"]
+        old = f"{data['before']:g} → " if data["before"] is not None else ""
+        return f"Вес за {data['entry_date']} · {old}{data['weight_kg']:g} кг"
     if action["kind"] == "change":
         change = action["payload"]
         before, after = change["before"], change["after"]
@@ -99,6 +106,8 @@ def format_pending_summary(action: Draft | None) -> str:
         current = f"{name} ({before[field]:g} {unit})" if before[field] else name
         if after is None:
             return f"Удалить запись «{current}»"
+        if "product" in after:
+            return f"Изменить «{current}» на «{after['product']}» · {after['mass_g']:g} г · {round(after['calories_kcal'])} ккал"
         return f"Изменить «{current}» на {after[field]:g} {unit}"
     if action["kind"] == "meal":
         meal = action["payload"]
@@ -221,6 +230,12 @@ def save_week(db: sqlite3.Connection, user_id: str, plan: WeekPlan) -> str:
 def _save_draft(uid: str, pending: Draft, edits: dict | None, db_path: sqlite3.Connection) -> DraftResult:
     kind = pending["kind"]
 
+    if pending["kind"] == "weight":
+        data = pending["payload"]
+        if weight_on_day(uid, data["entry_date"], db_path=db_path) != data["before"]:
+            raise ValueError("Вес за этот день уже изменился. Проверь измерения.")
+        save_weight(uid, data["weight_kg"], entry_date=data["entry_date"], db_path=db_path)
+        return {"kind": kind, "ok": True, "summary": f"Записал вес {data['weight_kg']:g} кг за {data['entry_date']}."}
     if pending["kind"] == "change":
         payload = pending["payload"]
         apply_entry_change(db_path, uid, payload)
@@ -278,6 +293,7 @@ def _finish_draft(
     db_path: str | Path,
     *,
     cancel: bool,
+    on_saved: OnSaved | None,
     edits: dict | None = None,
 ) -> DraftResult:
     uid = str(user_id)
@@ -304,6 +320,8 @@ def _finish_draft(
             result["pending_action"] = following
         set_pending_action(uid, following, session_id=session_id, db_path=db)
         append_chat_message(uid, "assistant", result["summary"], session_id=session_id, db_path=db)
+        if on_saved:
+            on_saved(db, result["summary"])
         return result
 
 
@@ -314,9 +332,10 @@ def confirm_pending_action(
     draft_id: str | None = None,
     edits: dict | None = None,
     db_path: str | Path = DB_PATH,
+    on_saved: OnSaved | None = None,
 ) -> DraftResult:
     """Pass the displayed draft_id to reject stale confirmations."""
-    return _finish_draft(user_id, session_id, draft_id, db_path, cancel=False, edits=edits)
+    return _finish_draft(user_id, session_id, draft_id, db_path, cancel=False, edits=edits, on_saved=on_saved)
 
 
 def cancel_pending_action(
@@ -325,5 +344,6 @@ def cancel_pending_action(
     session_id: str = "default",
     draft_id: str | None = None,
     db_path: str | Path = DB_PATH,
+    on_saved: OnSaved | None = None,
 ) -> DraftResult:
-    return _finish_draft(user_id, session_id, draft_id, db_path, cancel=True)
+    return _finish_draft(user_id, session_id, draft_id, db_path, cancel=True, on_saved=on_saved)

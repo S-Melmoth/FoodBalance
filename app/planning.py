@@ -16,6 +16,7 @@ from .prompts import EXCLUSIONS_PROMPT, MEALS, MENU_PROMPT, WEEKDAYS, menu_schem
 
 CALORIE_TOLERANCE = 0.10
 MAX_EXTRA_PORTION_G = 1000
+WEEK_MENU_TIMEOUT = 300
 
 PEANUT = re.compile(r"\b(?:арахис[а-я]*|peanuts?)\b", re.IGNORECASE)
 PEANUT_FREE = re.compile(
@@ -222,7 +223,7 @@ _MEAL_CALORIE_SHARES = {"breakfast": 0.28, "lunch": 0.40, "dinner": 0.32}
 
 def _fit_min_grams(item: CatalogItem, max_grams: float) -> float:
     base = float(item["portion_g"])
-    raw = round(0.7 * base / 5) * 5 if base >= 20 else max(5.0, 0.7 * base)
+    raw = round(0.7 * base / 5) * 5.0 if base >= 20 else max(5.0, 0.7 * base)
     return min(max(raw, 5.0), max_grams)
 
 
@@ -381,7 +382,7 @@ def _calculate_day(
     for entry in entries:
         meal = entry.meal
         item = entry.item
-        grams = round(entry.grams, 1)
+        grams = round(float(entry.grams), 1)
         if grams.is_integer():
             grams = int(grams)
 
@@ -484,7 +485,7 @@ def _request_week(
         return respond(query)
     return request_json(
         query, operation="weekly_menu", max_tokens=8192,
-        response_schema=menu_schema(bool(exclusions)), timeout=180,
+        response_schema=menu_schema(bool(exclusions)), timeout=WEEK_MENU_TIMEOUT,
     )
 
 

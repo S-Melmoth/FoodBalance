@@ -49,6 +49,10 @@ def _log_vlm(request_id: str, operation: str, provider: str, model: str, started
         pass
 
 
+class ModelResponseError(RuntimeError):
+    """The provider answered, but the model output could not be used."""
+
+
 class ProviderError(RuntimeError):
     """Error raised when an LLM provider HTTP request or response fails."""
 
@@ -194,7 +198,7 @@ def _extract_json(text: str) -> object:
                 return json.loads(match.group(1).strip())
             except ValueError:
                 pass
-        raise RuntimeError("Не удалось разобрать JSON-ответ сервиса.") from None
+        raise ModelResponseError("Не удалось разобрать JSON-ответ сервиса.") from None
 
 
 def _without_schema_keys(node: object, omitted: set[str]) -> object:
@@ -219,7 +223,7 @@ def _google_parts(api_key: str, model: str, payload: dict, timeout: int) -> list
         candidate = completion["candidates"][0]
         reason = candidate.get("finishReason")
         if reason == "MAX_TOKENS":
-            raise RuntimeError("Ответ сервиса оборвался по лимиту токенов.")
+            raise ModelResponseError("Ответ сервиса оборвался по лимиту токенов.")
         if reason not in (None, "STOP"):
             raise RuntimeError(f"Сервис завершил ответ со статусом {reason}.")
         return candidate["content"]["parts"]
@@ -241,7 +245,7 @@ def _neuraldeep_message(api_key: str, payload: dict, timeout: int, *, allow_tool
         choice = completion["choices"][0]
         reason = choice.get("finish_reason")
         if reason == "length":
-            raise RuntimeError("Ответ сервиса оборвался по лимиту токенов.")
+            raise ModelResponseError("Ответ сервиса оборвался по лимиту токенов.")
         if reason == "tool_calls" and allow_tools:
             if not choice["message"].get("tool_calls"):
                 raise RuntimeError("Сервис не вернул запрошенные вызовы инструментов.")
@@ -305,14 +309,13 @@ def _request_neuraldeep(
     api_key: str,
     prompt: str | None,
     *,
+    model: str,
     max_tokens: int | None,
     image: tuple[str, bytes] | None,
     system_instruction: str | None,
     response_schema: dict | None,
     timeout: int = DEFAULT_TIMEOUT,
 ) -> object:
-    model = _env_value(NEURALDEEP_MODEL_NAME) or NEURALDEEP_MODEL
-
     messages: list[dict] = []
     if system_instruction is not None:
         messages.append({"role": "system", "content": system_instruction})
@@ -439,12 +442,12 @@ def _request_neuraldeep_tools(
     messages: list[dict],
     tools: list[dict],
     *,
+    model: str,
     system_instruction: str,
     max_tokens: int,
     timeout: int,
     allow_tools: bool = True,
 ) -> dict:
-    model = _env_value(NEURALDEEP_MODEL_NAME) or NEURALDEEP_MODEL
     payload: dict[str, object] = {
         "model": model,
         "messages": _neuraldeep_messages(messages, system_instruction),
@@ -600,10 +603,13 @@ def _with_fallback(neuraldeep, google, *args, operation: str, model: str, thinki
     if not primary_key:
         return try_google()
     primary_model = _env_value(NEURALDEEP_MODEL_NAME) or NEURALDEEP_MODEL
+    if operation == "weekly_menu" and primary_model == "qwen4-35b-a3b":
+        # Keep the output budget for the seven-day JSON instead of a long reasoning trace.
+        primary_model = "qwen4-35b-a3b-noreason"
     try:
         return _logged_request(
             request_id, operation, "NeuralDeep", primary_model, monotonic(), neuraldeep,
-            primary_key, *args, **kwargs,
+            primary_key, *args, model=primary_model, **kwargs,
         )
     except RuntimeError as primary_error:
         if not google_key or not _should_fallback(primary_error):
@@ -614,6 +620,8 @@ def _with_fallback(neuraldeep, google, *args, operation: str, model: str, thinki
             secrets = (primary_key, google_key)
             first = _mask_secrets(str(primary_error), secrets)[:300]
             second = _mask_secrets(str(google_error), secrets)[:300]
-            raise RuntimeError(
-                f"Не сработали оба провайдера. NeuralDeep: {first} Google AI Studio: {second}"
+            raise ProviderError(
+                f"Не сработали оба провайдера. NeuralDeep: {first} Google AI Studio: {second}",
+                status_code=google_error.status_code if isinstance(google_error, ProviderError) else None,
+                retryable=_should_fallback(google_error),
             ) from None

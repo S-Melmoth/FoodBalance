@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import Final, cast
 
 from .catalog import Catalog, CatalogItem, read_catalog
-from .gemma import request_json
+from .gemma import ModelResponseError, request_json
 from .nutrition import NUTRIENTS, is_finite_number, validate_macro_consistency
 from .records import Prediction
 from .prompts import (
@@ -78,6 +78,8 @@ class MealDraft:
     notes: tuple[str, ...] = ()
     ingredients: tuple[dict, ...] = ()
     additional: tuple["MealDraft", ...] = ()
+    confidence: str | None = None
+    alternative: str | None = None
 
     def with_portion_mass(self, grams: float | None) -> "MealDraft":
         if grams is None:
@@ -265,6 +267,23 @@ def _ingredient_totals(ingredients: list[dict]) -> Prediction:
     return prediction
 
 
+def without_ingredient(meal: MealDraft, ingredients: list[dict], name: str, *, estimated: bool) -> MealDraft:
+    """Recalculate a photo estimate from the remaining components."""
+    remaining = [item.copy() for item in ingredients if item["name"] != name or item["evidence"] != "assumed"]
+    if not remaining or len(remaining) == len(ingredients):
+        raise ValueError("Уточни состав блюда.")
+    prediction = _ingredient_totals(remaining)
+    prediction["product"] = meal.prediction["product"]
+    mass = prediction["mass_g"]
+    if not mass or prediction["calories_kcal"] is None:
+        raise ValueError("Недостаточно данных. Уточни состав блюда.")
+    basis = NutritionBasis(mass, {key: prediction[key] for key in NUTRIENTS})
+    updated = MealDraft(prediction, meal.source, (basis,), ingredients=tuple(remaining))
+    if not estimated and meal.prediction["mass_g"] is not None:
+        updated = updated.corrected({"mass_g": meal.prediction["mass_g"]})
+    return replace(updated, notes=(f"Исключено · {name}",))
+
+
 def _apply_measured_mass(prediction: Prediction, ingredients: list[dict], mass_g: float) -> str | None:
     component_mass = prediction["mass_g"]
     prediction["mass_g"] = mass_g
@@ -297,7 +316,13 @@ def _with_note(prompt: str | None, note: str) -> str | None:
     return f"{prompt}\n\n{line}" if prompt else line
 
 
-def estimate_photo(image_path: str | Path, *, mass_g: float | None = None, note: str = "") -> MealDraft:
+class LabelDetected(ValueError):
+    """The chat image contains a nutrition table."""
+
+
+def estimate_photo(
+    image_path: str | Path, *, mass_g: float | None = None, note: str = "", detect_label: bool = False,
+) -> MealDraft:
     _validate_number(mass_g, "mass_g")
     image = _load_image(image_path)
 
@@ -305,23 +330,39 @@ def estimate_photo(image_path: str | Path, *, mass_g: float | None = None, note:
     message = _with_note(message, note)
     source = "Фото и указанная масса" if mass_g is not None else "Оценка по фото"
 
+    prompt, schema = PHOTO_PROMPT, PHOTO_SCHEMA
+    if detect_label:
+        prompt += ("\nЕсли основная часть снимка — таблица пищевой ценности упаковки, верни status=label, "
+                   "dish_name=null, ingredients=[], confidence=low, alternative=null, uncertainties=[].")
+        status = {"type": "string", "enum": ["estimated", "cannot_estimate", "label"]}
+        schema = {**schema, "properties": {**schema["properties"], "status": status}}
     result = request_json(
         message,
         operation="photo_recognition",
         image=image,
         model=PHOTO_MODEL,
-        system_instruction=PHOTO_PROMPT,
-        response_schema=PHOTO_SCHEMA,
+        system_instruction=prompt,
+        response_schema=schema,
         thinking_level=PHOTO_THINKING,
     )
+    if detect_label and isinstance(result, dict) and result.get("status") == "label":
+        raise LabelDetected("На фото таблица пищевой ценности.")
     try:
-        if not isinstance(result, dict) or result.keys() - {"dish_name"} != {
+        if not isinstance(result, dict) or result.keys() - {"dish_name", "confidence", "alternative"} != {
             "status",
             "ingredients",
             "uncertainties",
         }:
             raise ValueError("Некорректный формат ответа.")
         dish_name = result.get("dish_name")
+        confidence = result.get("confidence")
+        if confidence not in ("high", "medium", "low"):
+            confidence = None
+        alternative = result.get("alternative")
+        if not isinstance(alternative, str) or not 1 <= len(alternative.strip()) <= 64:
+            alternative = None
+        elif alternative:
+            alternative = alternative.strip()
         if dish_name is not None and (not isinstance(dish_name, str) or not dish_name.strip()):
             raise ValueError("Некорректное название блюда.")
         notes = result["uncertainties"]
@@ -359,6 +400,8 @@ def estimate_photo(image_path: str | Path, *, mass_g: float | None = None, note:
             bases=bases,
             notes=tuple(notes),
             ingredients=tuple(parsed_ingredients),
+            confidence=confidence,
+            alternative=alternative,
         )
     except (OverflowError, ValueError) as error:
         raise RuntimeError(f"Не удалось обработать результат оценки. {error}") from error
@@ -419,7 +462,7 @@ def describe_meal(description: str) -> MealDraft:
         first, *others = [_text_item(item, catalog) for item in items]
         return replace(first, additional=tuple(others))
     except (OverflowError, ValueError) as error:
-        raise RuntimeError(f"Не удалось разобрать описание. {error}") from error
+        raise ModelResponseError(f"Не удалось разобрать описание. {error}") from error
 
 
 def revise_meal(
@@ -428,6 +471,7 @@ def revise_meal(
     note: str,
     *,
     previous_corrections: list[str] | tuple[str, ...] = (),
+    queued_items: list[str] | None = None,
 ) -> tuple[MealDraft, bool]:
     """Re-estimate composition from the stored draft, without reloading the image.
 
@@ -444,66 +488,67 @@ def revise_meal(
     }
     if previous_corrections:
         query["previous_corrections"] = list(previous_corrections)
+    if queued_items:
+        query["queued_items"] = queued_items
     result = request_json(
         REVISION_PROMPT + json.dumps(query, ensure_ascii=False),
         operation="meal_revision",
-        max_tokens=1024,
+        max_tokens=4096,
         response_schema=REVISION_SCHEMA,
     )
-    if not isinstance(result, dict):
-        raise ValueError("Некорректный формат уточнения.")
-    raw_ingredients = result.pop("ingredients", None)
-    mass_changed = result.pop("mass_changed", False)
-    if not isinstance(mass_changed, bool):
-        raise ValueError("Некорректный флаг mass_changed.")
-    updated_ingredients = False
-    if isinstance(raw_ingredients, list):
-        try:
-            parsed_ingredients, _, _ = _parse_ingredients(raw_ingredients)
-            kept_ingredients = tuple(parsed_ingredients)
-            updated_ingredients = bool(parsed_ingredients)
-        except ValueError:
-            kept_ingredients = tuple(ingredients)
-    else:
-        kept_ingredients = tuple(ingredients)
-    draft = _text_item(result, catalog)
-    if updated_ingredients and result.get("catalog_id") is None:
-        draft = _reconcile_revised_ingredients(draft, kept_ingredients)
-    return replace(draft, ingredients=kept_ingredients), mass_changed
-
-
-RECONCILE_MIN_KCAL_DIFF = 40.0
-RECONCILE_REL_KCAL_DIFF = 0.25
+    try:
+        if not isinstance(result, dict):
+            raise ValueError("Некорректный формат уточнения.")
+        result = result.copy()
+        raw_ingredients = result.pop("ingredients", None)
+        additional = result.pop("additional_items", [])
+        mass_changed = result.pop("mass_changed", False)
+        if not isinstance(mass_changed, bool) or not isinstance(additional, list):
+            raise ValueError("Некорректные данные уточнения.")
+        draft = _text_item(result, catalog)
+        extras = tuple(_text_item(item, catalog) for item in additional)
+        if any(not item.prediction["mass_g"] or item.prediction["calories_kcal"] is None for item in extras):
+            raise ValueError("Нужны масса и калорийность каждой дополнительной позиции.")
+        if raw_ingredients is None:
+            # Older responses contain only the revised dish.
+            updated = tuple(ingredients)
+        elif isinstance(raw_ingredients, list):
+            parsed, _, _ = _parse_ingredients(raw_ingredients)
+            updated = tuple(parsed)
+            if updated and result.get("catalog_id") is None:
+                draft = _reconcile_revised_ingredients(draft, updated)
+        else:
+            raise ValueError("Некорректный состав блюда.")
+        return replace(draft, ingredients=updated, additional=extras), mass_changed
+    except (OverflowError, ValueError) as error:
+        raise ModelResponseError(f"Не удалось разобрать уточнение. {error}") from error
 
 
 def _reconcile_revised_ingredients(draft: MealDraft, ingredients: tuple[dict, ...]) -> MealDraft:
-    """Keep revised nutrition aligned with ingredient totals when they diverge significantly."""
-    if not all(item["calories_kcal"] is not None for item in ingredients):
+    """Use the complete ingredient breakdown as the basis for later portion changes."""
+    if any(item[field] is None for item in ingredients for field in NUMERIC_FIELDS):
         return draft
     totals = _ingredient_totals(list(ingredients))
     ing_mass = totals["mass_g"]
-    ing_kcal = totals["calories_kcal"]
-    if ing_mass is None or ing_mass <= 0 or ing_kcal is None or any(totals[f] is None for f in NUTRIENTS):
+    if not ing_mass:
         return draft
+    nutrients = {field: totals[field] for field in NUTRIENTS}
+    per_100g = _per_100g(nutrients, ing_mass)
+    del per_100g["mass_g"]
+    _validate_per_100g(per_100g)
     target_mass = draft.prediction["mass_g"] or ing_mass
-    scaled_kcal = ing_kcal * target_mass / ing_mass
-    draft_kcal = draft.prediction["calories_kcal"]
-    allowed_diff = max(RECONCILE_MIN_KCAL_DIFF, RECONCILE_REL_KCAL_DIFF * max(scaled_kcal, draft_kcal)) if draft_kcal is not None else 0
-    if draft_kcal is not None and abs(scaled_kcal - draft_kcal) <= allowed_diff:
-        return draft
-    basis = NutritionBasis(ing_mass, {field: totals[field] for field in NUTRIENTS})
     scale = target_mass / ing_mass
     prediction = {
         **draft.prediction,
         "mass_g": target_mass,
         **{field: round(totals[field] * scale, 3) for field in NUTRIENTS},
     }
-    note = "КБЖУ согласованы по сумме обновлённых ингредиентов."
     return replace(
         draft,
         prediction=validate_prediction(prediction, allow_unnamed=True),
-        bases=(basis,),
-        notes=(*draft.notes, note),
+        source="Приблизительная оценка",
+        bases=(NutritionBasis(ing_mass, nutrients),),
+        notes=tuple(note for note in draft.notes if note == ESTIMATED_MASS_NOTE),
     )
 
 

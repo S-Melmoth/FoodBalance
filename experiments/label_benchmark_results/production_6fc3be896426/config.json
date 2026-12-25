@@ -1,0 +1,167 @@
+{
+  "mode": "production",
+  "model": "gemma-4-31b",
+  "provider": "NeuralDeep",
+  "base_url": "https://api.neuraldeep.ru/v1",
+  "dataset": "openfoodfacts/nutrient-detection-layout",
+  "fingerprint": "3b54bc8fdd47422a",
+  "temperature": 0,
+  "prompt": "Перепиши только данные, которые читаются на этикетке.\n\nПравила:\n- product — название продукта, если оно видно на фотографии, иначе null.\n- per_100g и per_serving — объекты с полями calories_kcal, protein_g, fat_g, carbs_g (для per_serving добавь mass_g — массу заявленной порции в граммах, если указана).\n- Для нечитаемых полей используй null; если колонки нет, оставь весь объект null.\n- Не пересчитывай значения между колонками. Не подменяй ккал на кДж, граммы на мл, а массу порции массой упаковки.\n- per_100g заполняй только для колонки на 100 г, а не на 100 мл.\n- Если есть варианты с добавками (например, хлопья с молоком), верни данные продукта без добавки.\n- Используй общий жир, общие углеводы и полную калорийность, без % дневной нормы.",
+  "schema": {
+    "type": "object",
+    "properties": {
+      "product": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "per_100g": {
+        "anyOf": [
+          {
+            "type": "object",
+            "properties": {
+              "calories_kcal": {
+                "anyOf": [
+                  {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "protein_g": {
+                "anyOf": [
+                  {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "fat_g": {
+                "anyOf": [
+                  {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "carbs_g": {
+                "anyOf": [
+                  {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "calories_kcal",
+              "protein_g",
+              "fat_g",
+              "carbs_g"
+            ]
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "per_serving": {
+        "anyOf": [
+          {
+            "type": "object",
+            "properties": {
+              "calories_kcal": {
+                "anyOf": [
+                  {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "protein_g": {
+                "anyOf": [
+                  {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "fat_g": {
+                "anyOf": [
+                  {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "carbs_g": {
+                "anyOf": [
+                  {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "mass_g": {
+                "anyOf": [
+                  {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "calories_kcal",
+              "protein_g",
+              "fat_g",
+              "carbs_g",
+              "mass_g"
+            ]
+          },
+          {
+            "type": "null"
+          }
+        ]
+      }
+    },
+    "required": [
+      "product",
+      "per_100g",
+      "per_serving"
+    ]
+  },
+  "max_tokens": 768
+}

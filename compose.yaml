@@ -1,0 +1,14 @@
+services:
+  bot:
+    build: .
+    env_file: .env
+    environment:
+      FOODBALANCE_DB: /storage/foodbalance.sqlite3
+    volumes:
+      - foodbalance:/storage
+      - model_logs:/app/logs
+    restart: unless-stopped
+
+volumes:
+  foodbalance:
+  model_logs:

@@ -1,0 +1,2 @@
+mode,selected,attempted,ok,api_errors,invalid_answers,scored_fields,correct_fields,field_accuracy,numeric_coverage,scored_images,exact_match,unannotated_predictions,median_latency_s_ok
+production,199,199,198,1,0,818,781,0.9547677261613692,0.9853300733496333,177,0.9209039548022598,39,11.270290645999921
