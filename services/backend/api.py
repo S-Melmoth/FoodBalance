@@ -45,10 +45,12 @@ from app.drafts import (
     save_targets,
     save_week,
 )
+from app.agent import pending_action_from_text, revise_meal_request
 from app.history import DB_PATH, apply_entry_change, get_saved_targets, transaction
 from app.planning import merge_exclusions, plan_week_from_targets
 from app.guardrails import check_input
-from app.recognition import describe_meal, draft_from_label, estimate_photo, read_label
+from app.recognition import FoodLabel, LabelDetected, describe_meal, draft_from_label, estimate_photo, read_label
+from app.portions import household_meal
 from app.workouts import build_workout_entry
 
 HOST = "127.0.0.1"
@@ -203,11 +205,7 @@ class Handler(BaseHTTPRequestHandler):
                 grams = _parse_optional_grams(grams_raw)
                 if kind == "text":
                     description = fields.get("description", ("", b"", ""))[1].decode().strip()
-                    draft = describe_meal(description)
-                    if grams is not None and draft.additional:
-                        raise ValueError("Укажи массу каждого блюда в описании.")
-                    if grams is not None:
-                        draft = draft.corrected({"mass_g": grams})
+                    draft = (household_meal(description) or describe_meal(description)).with_portion_mass(grams)
                 else:
                     filename, content, content_type = fields.get("image", ("", b"", ""))
                     if not filename or not content:
@@ -222,9 +220,15 @@ class Handler(BaseHTTPRequestHandler):
                         note = fields.get("note", ("", b"", ""))[1].decode().strip()[:500]
                         extra = {"note": note} if note else {}
                         if kind == "photo":
-                            draft = estimate_photo(tmp.name, mass_g=grams, **extra)
-                        elif kind == "label":
-                            label = read_label(tmp.name, **extra)
+                            try:
+                                draft = estimate_photo(tmp.name, mass_g=grams, detect_label=True, **extra)
+                            except LabelDetected:
+                                kind = "label"
+                        if kind == "label":
+                            try:
+                                label = read_label(tmp.name, **extra)
+                            except RuntimeError:
+                                label = FoodLabel(None, None, None)
                             draft, estimated_nutrients, calculation_per_100g = draft_from_label(label, grams)
                             estimate_data = None
                             if estimated_nutrients:
@@ -245,7 +249,7 @@ class Handler(BaseHTTPRequestHandler):
                                 "per_serving": ({"mass_g": label.per_serving.mass_g, **label.per_serving.nutrients} if label.per_serving else None),
                                 "estimate": estimate_data,
                             }
-                        else:
+                        elif kind != "photo":
                             raise ValueError("Неизвестный тип добавления.")
                 response = {
                     "prediction": draft.prediction,
@@ -362,8 +366,7 @@ class Handler(BaseHTTPRequestHandler):
                         raise ValueError("Для правки состава отправь только текст.")
                     res = chat_turn(
                         user, message, expected_draft_id=revise_id,
-                        direct_tool={"id": "edit", "name": "revise_meal",
-                                     "arguments": {"description": check_input(message).text}},
+                        direct_tool=revise_meal_request(check_input(message).text, call_id="edit"),
                     )
                 elif filename and content:
                     suffix = Path(filename).suffix.lower()
@@ -380,10 +383,10 @@ class Handler(BaseHTTPRequestHandler):
                             grams=grams,
                         )
                 else:
-                    cmd = message.split()[0].lower() if message else ""
                     pending_now = get_pending_action(user) if message else None
-                    if pending_now and (cmd in {"/confirm", "/cancel", "отмена"} or message.lower() in {"да", "подтверждаю"}):
-                        finish = cancel_pending_action if cmd in {"/cancel", "отмена"} else confirm_pending_action
+                    action = pending_action_from_text(message)
+                    if pending_now and action:
+                        finish = cancel_pending_action if action == "cancel" else confirm_pending_action
                         res = finish(user, draft_id=pending_now["draft_id"])
                     else:
                         res = chat_turn(user, message, grams=grams)

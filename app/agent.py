@@ -6,7 +6,7 @@ import json
 import logging
 import re
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from functools import partial
 from pathlib import Path
 from typing import NotRequired, TypedDict
@@ -20,6 +20,7 @@ from .history import (
     OnSaved,
     append_chat_message,
     get_chat_summary,
+    get_profile,
     get_pending_action,
     get_unsummarized_chat_messages,
     last_dialog_message_id,
@@ -31,6 +32,7 @@ from .history import (
 from .prompts import AGENT_SYSTEM_PROMPT, AGENT_TOOLS, SUMMARY_PROMPT, SUMMARY_SCHEMA
 from .portions import estimate, weight_arguments
 from .tools import DuplicatePositionError, ToolContext, execute_tool
+from .telemetry import trace_agent_turn, traced_tool_call
 from .workouts import parse_workout
 
 MAX_STEPS = 5
@@ -173,13 +175,16 @@ def _build_messages(history: list[dict], text: str, ctx: ToolContext) -> tuple[l
     return messages, saved_text
 
 
-def _system_prompt(summary: str, pending: Draft | None) -> str:
+def _system_prompt(summary: str, pending: Draft | None, profile: object | None = None) -> str:
     prompt = AGENT_SYSTEM_PROMPT + "\nСегодня " + parse_entry_date(None)
     prompt += (
         "\n\nИстория чата содержит просьбы, отменённые черновики и возможные ошибки ответов. "
         "Для текущих значений дневника и профиля всегда вызывай get_user_state в этом ходе. "
         "При расхождении с историей используй только данные инструмента."
     )
+    if profile is not None:
+        prompt += "\n\nАнкета текущего пользователя (актуальные данные):\n" + _compact_json(asdict(profile))
+        prompt += "\nУчитывай эти ограничения и предпочтения в рекомендациях. Не проси повторно данные, которые уже есть в анкете."
     if summary:
         prompt += "\n\nКраткая сводка более ранних сообщений диалога:\n" + summary
     if pending is not None:
@@ -227,7 +232,7 @@ def _call_tool(call: ToolRequest, ctx: ToolContext, pending: Draft | None) -> tu
             raise ValueError(call["error"])
         if not isinstance(args, dict):
             raise TypeError("Аргументы инструмента должны быть JSON-объектом.")
-        result, draft = execute_tool(name, args, ctx, pending)
+        result, draft = traced_tool_call(name, args, lambda: execute_tool(name, args, ctx, pending))
     except (KeyError, TypeError, ValueError, RuntimeError, OSError) as error:
         result, draft = {"error": str(error)}, None
         if name == "revise_meal":
@@ -319,6 +324,43 @@ def week_menu_request(text: str) -> ToolRequest | None:
     return {"id": "menu", "name": "draft_week_plan", "arguments": args}
 
 
+def _replacement_description(text: str) -> str | None:
+    """Extract a fully corrected dish name from an explicit replacement statement."""
+    text = " ".join(text.strip().split()).rstrip(".!?")
+    patterns = (
+        r"^(?:это )?не .+?,?\s+а\s+(.+)$",
+        r"^.+?\s+а это\s+(.+)$",
+        r"^(?:(?:нет|неверно),?\s*)?(?:это|на самом деле(?: это)?)\s+(.+)$",
+    )
+    for pattern in patterns:
+        match = re.fullmatch(pattern, text, re.IGNORECASE)
+        if match:
+            return match[1].strip()
+    return None
+
+
+def revise_meal_request(text: str, *, call_id: str = "correction") -> ToolRequest:
+    """Build the shared tool call used when a user corrects a pending meal draft."""
+    replacement = _replacement_description(text)
+    arguments: dict[str, object] = {"description": replacement or text.strip()}
+    if replacement:
+        arguments["replace"] = True
+    return {"id": call_id, "name": "revise_meal", "arguments": arguments}
+
+
+def pending_action_from_text(text: str) -> str | None:
+    """Return the shared confirm/cancel action for an explicit draft response."""
+    normalized = text.lower().rstrip(".!")
+    if normalized in {
+        "да, сохраняй", "да сохраняй", "сохрани", "сохраняй", "запиши", "да, запиши",
+        "всё верно", "все верно", "да", "подтверждаю", "/confirm",
+    }:
+        return "save"
+    if normalized in {"не сохраняй", "отмени запись", "нет", "отмена", "отмени", "/cancel"}:
+        return "cancel"
+    return None
+
+
 def _direct_call(text: str, pending: Draft | None, ctx: ToolContext) -> ToolRequest | None:
     text = text.strip()
     if ctx.image_path is not None:
@@ -356,16 +398,14 @@ def _direct_call(text: str, pending: Draft | None, ctx: ToolContext) -> ToolRequ
         weight = weight_arguments(text, pending["payload"]["product"] or "")
         if weight:
             return {"id": "local_mass", "name": "update_meal_mass", "arguments": weight}
+        if not pending.get("is_label") and _replacement_description(text):
+            return revise_meal_request(text, call_id="replacement")
         if not pending.get("is_label"):
-            replacement = re.fullmatch(r"(?:это )?не .+?,?\s+а\s+(.+)", text, re.IGNORECASE)
-            if replacement:
-                return {"id": "replacement", "name": "revise_meal",
-                        "arguments": {"description": replacement[1], "replace": True}}
             if "?" not in text and re.match(
                 r"^(?:(?:и )?без|(?:там |и )?ещ[её]|добавь|убери|замени|вместо|на самом деле|вообще это|это|там был[аио]?)\s+",
                 text, re.IGNORECASE,
             ) and not re.search(r"\b(?:тренировк\w*|дневник\w*|профил\w*|меню|вчера)\b", text, re.I):
-                return {"id": "correction", "name": "revise_meal", "arguments": {"description": text}}
+                return revise_meal_request(text)
     if not pending and estimate(text):
         return {"id": "household", "name": "preview_meal", "arguments": {"description": text}}
     if pending and pending["kind"] == "workout":
@@ -603,6 +643,7 @@ def _blocked_turn(
     }
 
 
+@trace_agent_turn
 def chat_turn(
     user_id: int | str,
     message: str,
@@ -656,7 +697,7 @@ def chat_turn(
     else:
         follow_up = None
         if respond is None:
-            prompt = _system_prompt(history.summary, pending_action)
+            prompt = _system_prompt(history.summary, pending_action, get_profile(uid, db_path=db_path))
             respond = partial(request_agent_step, tools=AGENT_TOOLS, system_instruction=prompt)
             follow_up = partial(
                 request_agent_step, tools=AGENT_TOOLS, system_instruction=prompt, allow_tools=False

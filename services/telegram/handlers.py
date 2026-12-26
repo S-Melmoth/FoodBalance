@@ -21,7 +21,7 @@ from app import (
     cancel_pending_action, chat_turn, confirm_pending_action, get_daily_summary, get_pending_action,
     get_period_stats, get_plans, get_profile,
 )
-from app.agent import ChatResult, week_menu_request
+from app.agent import ChatResult, pending_action_from_text, revise_meal_request, week_menu_request
 from app.display import format_moscow_time, format_nutrition, format_remaining, format_stats
 from app.drafts import draft_reply, format_pending_summary
 from app.guardrails import check_input, check_output
@@ -57,10 +57,6 @@ GOALS = {"снижение": "lose", "поддержание": "maintain", "на
 ACTIVITIES = {"низкая": "low", "легкая": "light", "умеренная": "moderate", "высокая": "high"}
 ERROR = "Не удалось обработать запрос. Напиши «Покажи черновик» и попробуй ещё раз."
 ACTIONS = {"save": confirm_pending_action, "cancel": cancel_pending_action}
-TEXT_ACTIONS = {"да, сохраняй": "save", "да сохраняй": "save", "сохрани": "save", "сохраняй": "save",
-                "запиши": "save", "да, запиши": "save", "всё верно": "save", "все верно": "save",
-                "не сохраняй": "cancel", "отмени запись": "cancel", "да": "save", "подтверждаю": "save", "/confirm": "save",
-                "отмена": "cancel", "отмени": "cancel", "нет": "cancel", "/cancel": "cancel"}
 
 
 def profile_reply(
@@ -573,7 +569,7 @@ async def handle_message(
             await navigate(message, user, db_path, page, values)
             return
         mode, draft_id, answers = await asyncio.to_thread(get_input, user, db_path)
-        action = TEXT_ACTIONS.get(text.lower().rstrip(".!"))
+        action = pending_action_from_text(text)
         if mode == "profile" and action == "cancel" and text.lower().rstrip(".!") != "нет":
             await asyncio.to_thread(set_input, user, db_path)
             await message.answer("Анкета прервана.", reply_markup=HOME)
@@ -646,9 +642,9 @@ async def handle_message(
             elif mode == "append":
                 direct = {"id": "append", "name": "revise_meal",
                           "arguments": {"description": check_input(text).text, "append": True}}
-            elif mode == "edit" and not re.match(r"^(?:это )?не .+?,?\s+а\s+", text, re.I):
+            elif mode == "edit":
                 checked = check_input(text)
-                direct = {"id": "edit", "name": "revise_meal", "arguments": {"description": checked.text}}
+                direct = revise_meal_request(checked.text, call_id="edit")
             elif mode == "weight":
                 if re.fullmatch(r"\d+(?:[.,]\d+)?", text):
                     text += " г"
