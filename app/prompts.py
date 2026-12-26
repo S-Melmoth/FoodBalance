@@ -163,12 +163,13 @@ EXCLUSIONS_PROMPT = """
 - В unresolved_exclusions перечисли только те ограничения, которые слишком расплывчаты для проверки."""
 
 
-def menu_schema(with_exclusions: bool) -> dict:
+def menu_schema(with_exclusions: bool, weekdays: tuple[str, ...] | None = None) -> dict:
     string = {"type": "string"}
     number = {"type": "number"}
     strings = {"type": "array", "items": string}
     meal = {"type": "array", "minItems": 1, "maxItems": 4, "items": string}
-    day = _obj(weekday={"type": "string", "enum": list(WEEKDAYS)}, **dict.fromkeys(MEALS, meal))
+    requested = weekdays or WEEKDAYS
+    day = _obj(weekday={"type": "string", "enum": list(requested)}, **dict.fromkeys(MEALS, meal))
     extra = _obj(
         id={"type": "string", "description": "Уникальный ID вида extra_buckwheat, только extra_[a-z0-9_]+"},
         name=string,
@@ -177,7 +178,7 @@ def menu_schema(with_exclusions: bool) -> dict:
         ingredient_ids=strings,
     )
     fields: dict[str, dict] = {
-        "days": {"type": "array", "minItems": 7, "maxItems": 7, "items": day},
+        "days": {"type": "array", "minItems": len(requested), "maxItems": len(requested), "items": day},
         "extra_foods": {"type": "array", "items": extra},
     }
     if with_exclusions:

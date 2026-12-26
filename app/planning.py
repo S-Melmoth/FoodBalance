@@ -6,7 +6,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 
 from .catalog import Catalog, CatalogItem, read_catalog
-from .gemma import request_json
+from .gemma import ModelResponseError, request_json
 from .nutrition import (
     MIN_DAILY_CALORIES, NUTRIENTS, Questionnaire, daily_targets, is_finite_number,
     validate_macro_consistency,
@@ -465,11 +465,16 @@ def _request_week(
     model_input: dict,
     respond: Callable[[str], object] | None,
     *,
+    weekdays: tuple[str, ...] = WEEKDAYS,
     repair_error: str | None = None,
     previous_result: object = None,
 ) -> object:
     exclusions = model_input.get("food_exclusions")
     prompt = MENU_PROMPT
+    if weekdays != WEEKDAYS:
+        prompt = prompt.replace("Составь черновик меню на семь дней", "Составь черновик меню только для перечисленных дней")
+        prompt = prompt.replace("ровно 7 объектов", f"ровно {len(weekdays)} объектов")
+        prompt += "\nВерни меню только для этих дней недели, в указанном порядке: " + ", ".join(weekdays) + "."
     if exclusions:
         prompt += EXCLUSIONS_PROMPT
     if repair_error:
@@ -485,8 +490,64 @@ def _request_week(
         return respond(query)
     return request_json(
         query, operation="weekly_menu", max_tokens=8192,
-        response_schema=menu_schema(bool(exclusions)), timeout=WEEK_MENU_TIMEOUT,
+        response_schema=menu_schema(bool(exclusions), weekdays), timeout=WEEK_MENU_TIMEOUT,
     )
+
+
+def _request_week_chunked(
+    model_input: dict,
+    respond: Callable[[str], object] | None,
+    *,
+    repair_error: str | None = None,
+    previous_result: object = None,
+) -> dict:
+    """Regenerate the menu in smaller pieces when a full-week response is truncated."""
+    combined: dict[str, object] = {"days": [], "extra_foods": []}
+    if "food_exclusions" in model_input:
+        combined["excluded_ids"] = []
+        combined["unresolved_exclusions"] = []
+    seen_extras: set[str] = set()
+    for start in range(0, len(WEEKDAYS), 2):
+        chunk = tuple(WEEKDAYS[start:start + 2])
+        chunk_input = {**model_input, "requested_weekdays": list(chunk)}
+        result = _request_week(
+            chunk_input, respond, weekdays=chunk, repair_error=repair_error,
+            previous_result=previous_result,
+        )
+        if not isinstance(result, dict):
+            raise ModelResponseError("Сервис вернул некорректный ответ для части меню.")
+        combined["days"].extend(result.get("days", []))
+        for item in result.get("extra_foods", []):
+            if isinstance(item, dict) and isinstance(item.get("id"), str) and item["id"] not in seen_extras:
+                seen_extras.add(item["id"])
+                combined["extra_foods"].append(item)
+        if "excluded_ids" in combined:
+            combined["excluded_ids"].extend(result.get("excluded_ids", []))
+            combined["unresolved_exclusions"].extend(result.get("unresolved_exclusions", []))
+    if "excluded_ids" in combined:
+        combined["excluded_ids"] = list(dict.fromkeys(combined["excluded_ids"]))
+        combined["unresolved_exclusions"] = list(dict.fromkeys(combined["unresolved_exclusions"]))
+    return combined
+
+
+def _request_week_resilient(
+    model_input: dict,
+    respond: Callable[[str], object] | None,
+    *,
+    repair_error: str | None = None,
+    previous_result: object = None,
+) -> object:
+    try:
+        return _request_week(
+            model_input, respond, repair_error=repair_error, previous_result=previous_result
+        )
+    except ModelResponseError as error:
+        if "лимиту токенов" not in str(error).lower():
+            raise
+        return _request_week_chunked(
+            model_input, respond, repair_error="Полный ответ на семь дней оборвался по лимиту токенов.",
+            previous_result=previous_result,
+        )
 
 
 class MenuValidationError(RuntimeError):
@@ -566,11 +627,11 @@ def plan_week_from_targets(
         }
     if exclusions:
         model_input["food_exclusions"] = exclusions
-    result = _request_week(model_input, respond)
+    result = _request_week_resilient(model_input, respond)
     try:
         return _build_week(result, catalog, targets, exclusions, excluded, prefiltered)
     except MenuValidationError as first_error:
-        repaired = _request_week(
+        repaired = _request_week_resilient(
             model_input, respond, repair_error=str(first_error), previous_result=result
         )
         return _build_week(repaired, catalog, targets, exclusions, excluded, prefiltered)
