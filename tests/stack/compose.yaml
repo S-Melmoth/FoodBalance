@@ -1,0 +1,19 @@
+services:
+  bot:
+    environment:
+      TELEGRAM_BOT_TOKEN: "123:fake"
+    command: ["python", "-c", "import asyncio, services.telegram.gateway as t; asyncio.run(t.main('http://fixture:8090'))"]
+    depends_on:
+      fixture:
+        condition: service_started
+  ai-worker:
+    environment:
+      NEURALDEEP_API_KEY: "fake"
+      NEURALDEEP_BASE_URL: "http://fixture:8090/v1"
+      GEMINI_API_KEY: ""
+  fixture:
+    image: python:3.11-slim
+    networks: [telegram, inference]
+    volumes:
+      - ./tests/stack:/stack:ro
+    command: ["python", "/stack/fixture.py"]

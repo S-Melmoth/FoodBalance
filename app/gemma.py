@@ -370,6 +370,13 @@ def request_json(
     thinking_level: str = "minimal",
     timeout: int = DEFAULT_TIMEOUT,
 ) -> object:
+    if os.getenv("AI_BROKER_URL") and not os.getenv("AI_WORKER"):
+        from services.worker.tasks import submit
+        return submit("json", dict(prompt=prompt, operation=operation, max_tokens=max_tokens,
+                                   image=image, model=model, system_instruction=system_instruction,
+                                   response_schema=response_schema, thinking_level=thinking_level,
+                                   timeout=timeout))
+
     return _with_fallback(
         _request_neuraldeep,
         _request_google,
@@ -572,6 +579,13 @@ def request_agent_step(
     allow_tools: bool = True,
 ) -> dict:
     """Call the LLM with native tool definitions (NeuralDeep primary, Google fallback)."""
+    if os.getenv("AI_BROKER_URL") and not os.getenv("AI_WORKER"):
+        from services.worker.tasks import submit
+        return submit("agent", dict(messages=messages, tools=tools, operation=operation,
+                                    system_instruction=system_instruction, max_tokens=max_tokens,
+                                    model=model, thinking_level=thinking_level, timeout=timeout,
+                                    allow_tools=allow_tools))
+
     return _with_fallback(
         _request_neuraldeep_tools, _request_google_tools, messages, tools,
         operation=operation, model=model, thinking_level=thinking_level,

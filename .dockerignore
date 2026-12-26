@@ -1,10 +1,9 @@
 **
-!app/
-!app/*.py
-!data/
-!data/*.json
-!telegram_bot.py
-!telegram_queue.py
-!telegram_ui.py
-!requirements-telegram.txt
 !Dockerfile
+!app/*.py
+!data/*.json
+!services/backend/*.py
+!services/telegram/*.py
+!services/telegram/requirements.txt
+!services/worker/*.py
+!services/worker/requirements.txt
