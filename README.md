@@ -4,6 +4,10 @@ FoodBalance ведет дневник питания и тренировок, с
 
 ## Быстрый старт
 
+Для совместного запуска веба и Telegram используйте [Docker Compose](#telegram). [Схема семи сервисов](docs/architecture.md#docker-compose) показывает сети, порты и тома. [Путь запроса](docs/architecture.md#путь-запроса) — от фотографии в Telegram до записи в дневнике.
+
+### Локальный веб без Docker
+
 Для запуска нужен Python 3.11 или новее. Все команды выполняются из корня проекта.
 
 ```sh
@@ -26,7 +30,8 @@ python webapp.py
 
 ```sh
 docker compose up -d --build
-docker compose logs -f bot
+docker compose ps
+docker compose logs -f bot backend ai-worker
 ```
 
 Откройте личный чат с ботом и нажмите «Запустить». Если видна старая клавиатура, отправьте «Помощь». Клавиатуру с разделами «Дневник», «Прогресс», «Меню» и «Профиль» можно свернуть.
@@ -47,11 +52,60 @@ docker compose logs -f bot
 
 ### Запуск и хранение
 
-Один процесс на токен получает обновления через long polling. Четыре асинхронных обработчика работают с разными чатами параллельно. Внутри чата порядок сообщений сохраняется. [Очередь входящих](telegram_queue.py) и дневник лежат в одном файле SQLite в томе Compose `foodbalance`. Команда `docker compose down` сохраняет том. В Docker база Telegram отдельная от локальной базы CLI и веба.
+В [Compose](compose.yaml) работают пять сервисов. `web` раздаёт страницу по адресу [127.0.0.1:8000](http://127.0.0.1:8000), `bot` связывается с Telegram, `backend` обслуживает оба интерфейса. Задания модели идут через `redis` в `ai-worker`. Для запуска без Telegram достаточно `docker compose up -d --build web`. Локальный веб и веб в Docker по умолчанию занимают один порт.
 
-Журнал запросов модели хранится в томе `model_logs`. В нём есть время, операция, провайдер, длительность и статус запроса. Посмотреть последние записи можно командой `docker compose exec bot tail -20 /app/logs/vlm.log`.
+Бэкенд использует прежний том `foodbalance` и файл `/storage/foodbalance.sqlite3`. Сохраните имя проекта Compose при обновлении. Профили Telegram и веба разделены. Локальная база CLI и веба за пределами Docker остаётся отдельной.
 
-Для запуска без Docker установите `python -m pip install -r requirements-telegram.txt`, задайте `TELEGRAM_BOT_TOKEN` в окружении и выполните `python telegram_bot.py`. В этом режиме используется локальная база с отдельными профилями `tg:<id>`.
+| Действие | Команда |
+| --- | --- |
+| Остановить только Telegram | `docker compose stop bot` |
+| Остановить стек с сохранением дневников | `docker compose down` |
+| Обновить модель после правки `.env` | `docker compose up -d --force-recreate ai-worker` |
+| Посмотреть последние запросы модели | `docker compose exec ai-worker tail -20 /app/logs/vlm.log` |
+| Запустить два экземпляра AI-воркера | `docker compose up -d --scale ai-worker=2` |
+
+Оставьте по одному экземпляру `bot` и `backend`. **Не используйте `down -v` для рабочего проекта** — команда удаляет тома с дневниками и журналами. Веб рассчитан на локальное использование без авторизации.
+
+Для запуска без Docker установите `python -m pip install -r services/telegram/requirements.txt`, задайте `TELEGRAM_BOT_TOKEN` в окружении и выполните `python telegram_bot.py`. В этом режиме используется локальная база с отдельными профилями `tg:<id>`.
+
+### Просмотр SQLite и Redis в браузере
+
+Когда в Docker уже создан дневник, запустите инструменты командой `docker compose up -d --build redisinsight sqlite-web`. Если Redis остановлен, Compose запустит его автоматически. Для запуска всего проекта вместе с инструментами используйте `docker compose --profile tools up -d --build`.
+
+| Интерфейс | Что открыть |
+| --- | --- |
+| [SQLite Web](http://127.0.0.1:8080/query/) | Вкладка Query принимает SQL. База из тома `foodbalance` открыта в режиме чтения. |
+| [RedisInsight](http://127.0.0.1:5540) | При первом открытии ознакомьтесь с лицензией. После её принятия появится подключение FoodBalance. В CLI выполните `LLEN inference`, чтобы увидеть число ожидающих AI-задач. Если потребуется указать адрес вручную, используйте хост `redis` и порт `6379`. |
+
+В SQLite Web можно проверить количество записей за каждый день по времени UTC.
+
+```sql
+SELECT date(created_at) AS day_utc, COUNT(*) AS meals
+FROM food_history
+GROUP BY day_utc
+ORDER BY day_utc DESC
+LIMIT 7;
+```
+
+Оба интерфейса доступны только на этом компьютере. В SQLite Web видны данные всех профилей, а RedisInsight позволяет менять и удалять ключи. Остановить инструменты без остановки приложения можно командой `docker compose stop redisinsight sqlite-web`. Для смены портов укажите `SQLITE_WEB_PORT` и `REDISINSIGHT_PORT` в `.env`.
+
+## Структура репозитория
+
+| Каталог | Что в нём искать |
+| --- | --- |
+| [app/](app/) | Общее ядро проекта. Диалоговый агент, инструменты, расчёты, работа с моделями и SQLite |
+| [services/backend/](services/backend/) | HTTP API для веба и сервер, который принимает обновления Telegram |
+| [services/telegram/](services/telegram/) | Шлюз Telegram, обработчики чата, клавиатуры и очередь входящих сообщений |
+| [services/worker/](services/worker/) | Очередь Celery и выполнение запросов модели |
+| [services/web/](services/web/) | Веб-интерфейс, конфигурация Nginx и сборка контейнера |
+| [services/cli.py](services/cli.py) | Команды терминала и интерактивный чат |
+| [ops/](ops/) | Вспомогательные инструменты для разработки, включая сборку SQLite Web |
+| [data/](data/) | Справочники продуктов и тренировок, примеры фотографий |
+| [tests/](tests/) | Тесты приложения и [проверка связей между контейнерами](tests/stack/) |
+| [experiments/](experiments/) | Ноутбуки, наборы данных и результаты оценки моделей |
+| [docs/](docs/) | Архитектура, схемы и отчёты |
+
+В корне лежат команды локального запуска (`main.py`, `webapp.py`, `telegram_bot.py`), общий [Dockerfile](Dockerfile) для Python-сервисов и [compose.yaml](compose.yaml). В Docker процесс `bot` запускает [шлюз](services/telegram/gateway.py), а [обработчики чата](services/telegram/handlers.py) выполняются в `backend`.
 
 ## Основные компоненты
 
@@ -69,7 +123,7 @@ docker compose logs -f bot
 | `NEURALDEEP_MODEL` | Название модели (по умолчанию `gemma-4-31b-noreason`) |
 | `GEMINI_API_KEY` | Ключ Google AI Studio |
 
-Дневник, профиль, меню и переписка хранятся локально в `foodbalance.sqlite3` (режим WAL; старые базы обновляются при открытии автоматически). Файлы базы, `.env` и `logs/vlm.log` не попадают в Git.
+При запуске без Docker дневник, профиль, меню и переписка хранятся локально в `foodbalance.sqlite3` (режим WAL; старые базы обновляются при открытии автоматически). Файлы базы, `.env` и `logs/vlm.log` не попадают в Git.
 
 ## Командная строка
 
@@ -123,10 +177,12 @@ docker compose logs -f bot
 
 ## Проверка
 
+Для проверки связей между контейнерами выполните `sh tests/stack/run.sh` из корня проекта. Нужен Docker Compose. Скрипт создаёт отдельный проект с временными томами и имитацией Telegram и NeuralDeep. Он проверяет обработку повторного подтверждения, передачу изображений и диалога через Redis, веб-чат и разделение профилей. После прогона скрипт удаляет тестовый проект и его данные.
+
 Автотесты используют временные базы и имитации ответов Telegram и модели. Для полного набора тестов установите зависимости Telegram.
 
 ```sh
-python -m pip install -r requirements-telegram.txt
+python -m pip install -r services/telegram/requirements.txt
 python -m unittest discover -s tests
 ```
 

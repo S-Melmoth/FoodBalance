@@ -2,6 +2,7 @@
 
 import json
 import math
+import os
 import sqlite3
 import threading
 from collections import defaultdict
@@ -20,7 +21,7 @@ from .records import (
     Prediction, Workout, WorkoutEntry,
 )
 
-DB_PATH = Path(__file__).resolve().parent.parent / "foodbalance.sqlite3"
+DB_PATH = Path(os.environ.get("FOODBALANCE_DB") or Path(__file__).resolve().parent.parent / "foodbalance.sqlite3")
 Database = str | Path | sqlite3.Connection
 OnSaved = Callable[[sqlite3.Connection, str], None]
 DEFAULT_TZ = "Europe/Moscow"

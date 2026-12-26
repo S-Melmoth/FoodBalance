@@ -1,14 +1,113 @@
 services:
-  bot:
-    build: .
-    env_file: .env
-    environment:
-      FOODBALANCE_DB: /storage/foodbalance.sqlite3
-    volumes:
-      - foodbalance:/storage
-      - model_logs:/app/logs
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    networks: [jobs]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
     restart: unless-stopped
 
+  redisinsight:
+    image: redis/redisinsight@sha256:5a3015f1e220c8e3ffe9c4cab0677e118880a885ca584244fcc8c90a74b0e13f
+    profiles: [tools]
+    ports:
+      - "127.0.0.1:${REDISINSIGHT_PORT:-5540}:5540"
+    environment:
+      RI_REDIS_HOST: redis
+      RI_REDIS_PORT: "6379"
+      RI_REDIS_ALIAS: FoodBalance
+    networks: [jobs, tools]
+    volumes:
+      - redisinsight:/data
+    depends_on:
+      redis:
+        condition: service_healthy
+
+  sqlite-web:
+    build: ./ops/sqlite-web
+    profiles: [tools]
+    ports:
+      - "127.0.0.1:${SQLITE_WEB_PORT:-8080}:8080"
+    networks: [tools]
+    volumes:
+      # SQLite needs the directory for WAL sidecars. The database opens in mode=ro.
+      - foodbalance:/storage
+
+  ai-worker:
+    build:
+      context: .
+      target: worker
+    environment:
+      AI_WORKER: "1"
+      AI_BROKER_URL: redis://redis:6379/0
+      NEURALDEEP_API_KEY: ${NEURALDEEP_API_KEY:-}
+      NEURALDEEP_BASE_URL: ${NEURALDEEP_BASE_URL:-}
+      NEURALDEEP_MODEL: ${NEURALDEEP_MODEL:-}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+    networks: [jobs, inference]
+    volumes:
+      - model_logs:/app/logs
+    depends_on:
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+
+  backend:
+    build:
+      context: .
+      target: backend
+    environment:
+      AI_BROKER_URL: redis://redis:6379/0
+      FOODBALANCE_DB: /storage/foodbalance.sqlite3
+    networks: [jobs, telegram, frontend]
+    volumes:
+      - foodbalance:/storage
+    depends_on:
+      redis:
+        condition: service_healthy
+      ai-worker:
+        condition: service_started
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=2)"]
+      interval: 5s
+      timeout: 3s
+      retries: 8
+    restart: unless-stopped
+
+  bot:
+    build:
+      context: .
+      target: telegram
+    environment:
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+    networks: [telegram]
+    depends_on:
+      backend:
+        condition: service_healthy
+    restart: unless-stopped
+
+  web:
+    build: ./services/web
+    ports:
+      - "127.0.0.1:${FOODBALANCE_PORT:-8000}:80"
+    networks: [frontend]
+    depends_on:
+      backend:
+        condition: service_healthy
+    restart: unless-stopped
+
+networks:
+  tools:
+  jobs:
+    internal: true
+  inference:
+  telegram:
+  frontend:
+
 volumes:
+  redisinsight:
   foodbalance:
   model_logs:

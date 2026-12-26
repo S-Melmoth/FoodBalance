@@ -1,4 +1,4 @@
-"""HTTP endpoint tests for webapp.py using mocks and no network access."""
+"""HTTP endpoint tests for services/backend/api.py using mocks and no network access."""
 
 import json
 import sqlite3
@@ -12,7 +12,7 @@ from urllib.error import HTTPError
 from urllib.parse import quote
 from urllib.request import Request, urlopen
 
-import webapp
+from services.backend import api as webapp
 from app import (
     Questionnaire,
     get_history,

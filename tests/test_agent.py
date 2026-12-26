@@ -31,7 +31,7 @@ from app.history import append_chat_message, set_pending_action
 from app.planning import _prefilter_exclusions
 from app.recognition import MealDraft
 from app.workouts import build_workout_entry, parse_workout
-from main import main
+from services.cli import main
 
 
 class WorkoutsAndReferencesTests(TestCase):
@@ -467,7 +467,7 @@ class CliChatAndWorkoutsTests(TestCase):
 
             out = StringIO()
             with (
-                patch("main.chat_turn", side_effect=fake_turn),
+                patch("services.cli.chat_turn", side_effect=fake_turn),
                 patch("builtins.input", side_effect=["Погулял 45 минут", "/confirm", "/exit"]),
                 redirect_stdout(out),
             ):
