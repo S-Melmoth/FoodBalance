@@ -10,6 +10,22 @@ services:
       retries: 10
     restart: unless-stopped
 
+  phoenix:
+    image: arizephoenix/phoenix:23.2.0
+    environment:
+      PHOENIX_HOST: 0.0.0.0
+      PHOENIX_ENABLE_AUTH: "false"
+      PHOENIX_TELEMETRY_ENABLED: "false"
+      PHOENIX_WORKING_DIR: /data
+      OPENAI_API_KEY: ${NEURALDEEP_API_KEY:-}
+      OPENAI_BASE_URL: ${NEURALDEEP_BASE_URL:-https://api.neuraldeep.ru/v1}
+    ports:
+      - "127.0.0.1:${PHOENIX_PORT:-6006}:6006"
+    networks: [observability]
+    volumes:
+      - phoenix_data:/data
+    restart: unless-stopped
+
   redisinsight:
     image: redis/redisinsight@sha256:5a3015f1e220c8e3ffe9c4cab0677e118880a885ca584244fcc8c90a74b0e13f
     profiles: [tools]
@@ -62,7 +78,9 @@ services:
     environment:
       AI_BROKER_URL: redis://redis:6379/0
       FOODBALANCE_DB: /storage/foodbalance.sqlite3
-    networks: [jobs, telegram, frontend]
+      PHOENIX_COLLECTOR_ENDPOINT: http://phoenix:6006
+      PHOENIX_PROJECT_NAME: foodbalance
+    networks: [jobs, telegram, frontend, observability]
     volumes:
       - foodbalance:/storage
     depends_on:
@@ -106,8 +124,10 @@ networks:
   inference:
   telegram:
   frontend:
+  observability:
 
 volumes:
   redisinsight:
   foodbalance:
   model_logs:
+  phoenix_data:

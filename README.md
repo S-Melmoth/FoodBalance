@@ -4,7 +4,7 @@ FoodBalance ведет дневник питания и тренировок, с
 
 ## Быстрый старт
 
-Для совместного запуска веба и Telegram используйте [Docker Compose](#telegram). [Схема семи сервисов](docs/architecture.md#docker-compose) показывает сети, порты и тома. [Путь запроса](docs/architecture.md#путь-запроса) — от фотографии в Telegram до записи в дневнике.
+Для совместного запуска веба, Telegram и локального Phoenix используйте [Docker Compose](#telegram). [Схема восьми сервисов](docs/architecture.md#docker-compose) показывает сети, порты и тома. [Путь запроса](docs/architecture.md#путь-запроса) — от фотографии в Telegram до записи в дневнике.
 
 ### Локальный веб без Docker
 
@@ -33,6 +33,8 @@ docker compose up -d --build
 docker compose ps
 docker compose logs -f bot backend ai-worker
 ```
+
+Phoenix с трассами агента доступен по адресу [http://127.0.0.1:6006](http://127.0.0.1:6006). Настройки онлайн-оценки описаны в [инструкции Phoenix](observability/phoenix.md).
 
 Откройте личный чат с ботом и нажмите «Запустить». Если видна старая клавиатура, отправьте «Помощь». Клавиатуру с разделами «Дневник», «Прогресс», «Меню» и «Профиль» можно свернуть.
 

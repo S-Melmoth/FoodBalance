@@ -4,7 +4,7 @@
 
 ## Docker Compose
 
-В [compose.yaml](../compose.yaml) пять основных сервисов и два дополнительных в профиле `tools`. Telegram и веб используют один бэкенд. Он ведёт диалог, вызывает инструменты и сохраняет изменения. Запросы к внешним моделям выполняет AI-воркер через очередь Celery в Redis.
+В [compose.yaml](../compose.yaml) шесть основных сервисов и два дополнительных в профиле `tools`. Telegram и веб используют один бэкенд. Он ведёт диалог, вызывает инструменты и сохраняет изменения. Запросы к внешним моделям выполняет AI-воркер через очередь Celery в Redis. Backend отправляет трассы диалогов в Phoenix.
 
 ```mermaid
 flowchart TB
@@ -18,6 +18,8 @@ flowchart TB
     AI <-->|"inference · HTTPS"| Models["NeuralDeep / Google AI Studio"]
     API -->|"Чтение и запись"| DB[("foodbalance<br/>SQLite")]
     AI --> Logs[("model_logs<br/>Журнал запросов")]
+    API -->|"observability · OTLP"| Phoenix["phoenix<br/>127.0.0.1:6006"]
+    Phoenix --> PhoenixDB[("phoenix_data<br/>Трассы и оценки")]
     subgraph Tools["Профиль tools · сеть tools"]
         SW["sqlite-web<br/>127.0.0.1:8080"]
         RI["redisinsight<br/>127.0.0.1:5540"]
@@ -28,7 +30,7 @@ flowchart TB
     classDef service fill:#e0f2fe,stroke:#0369a1,color:#0c4a6e
     classDef optional fill:#fef3c7,stroke:#b45309,color:#78350f
     classDef volume fill:#dcfce7,stroke:#15803d,color:#14532d
-    class Bot,Web,API,Redis,AI service
+    class Bot,Web,API,Redis,AI,Phoenix service
     class RI,SW optional
     class DB,Logs,Settings volume
 ```
@@ -43,6 +45,7 @@ flowchart TB
 | `frontend` | `web`, `backend` | Nginx перенаправляет запросы `/api/*` на `backend:8000`. |
 | `jobs` | `backend`, `redis`, `ai-worker`, `redisinsight` | Внутренняя сеть с `internal: true`. Клиенты подключаются к `redis:6379`, база 0. |
 | `inference` | `ai-worker` | Исходящие HTTPS-запросы к провайдерам моделей. |
+| `observability` | `backend`, `phoenix` | Backend отправляет трассы диалогов в Phoenix по OTLP. |
 | `tools` | `redisinsight`, `sqlite-web` | Сеть дополнительных интерфейсов. RedisInsight также подключён к `jobs`. SQLite Web читает базу через общий том. |
 
 На компьютере опубликованы только адреса на `127.0.0.1`. У веба порт 8000 направлен в порт 80 контейнера Nginx. Внутренний порт 8000 бэкенда доступен через сеть Docker.
@@ -52,6 +55,7 @@ flowchart TB
 | Веб-приложение | [127.0.0.1:8000](http://127.0.0.1:8000) | 80 | `FOODBALANCE_PORT` |
 | RedisInsight | [127.0.0.1:5540](http://127.0.0.1:5540) | 5540 | `REDISINSIGHT_PORT` |
 | SQLite Web | [127.0.0.1:8080/query/](http://127.0.0.1:8080/query/) | 8080 | `SQLITE_WEB_PORT` |
+| Phoenix | [127.0.0.1:6006](http://127.0.0.1:6006) | 6006 | `PHOENIX_PORT` |
 
 ### Хранение данных
 
@@ -59,6 +63,7 @@ flowchart TB
 | --- | --- | --- |
 | `foodbalance` | `/storage/foodbalance.sqlite3` | Бэкенд хранит профили, дневники, меню, историю чатов, черновики и входящие обновления. SQLite Web открывает файл с `mode=ro`. Каталог доступен для служебных файлов WAL. |
 | `model_logs` | `/app/logs/vlm.log` | AI-воркер записывает операцию, модель, провайдера, длительность и статус запроса. |
+| `phoenix_data` | `/data` | Трассы агента, оценки и настройки локального Phoenix. |
 | `redisinsight` | `/data` | Настройки интерфейса RedisInsight и подключений. |
 
 **Две очереди отличаются сроком жизни данных.** Таблица `telegram_inbox` в SQLite позволяет продолжить обработку после перезапуска. Очередь Celery `inference` и результаты живут в памяти Redis. Сохранение Redis на диск отключено, поэтому при его перезапуске незавершённый запрос к модели может потребоваться повторить.

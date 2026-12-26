@@ -1,6 +1,7 @@
 """LLM client with NeuralDeep primary and Google AI Studio fallback."""
 
 import base64
+from contextvars import ContextVar
 import json
 import logging
 from logging.handlers import RotatingFileHandler
@@ -13,6 +14,8 @@ from time import monotonic
 from uuid import uuid4
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
+
+from .telemetry import trace_model_request
 
 MODEL = "gemma-4-31b-it"
 API_URL = f"https://generativelanguage.googleapis.com/v1beta/models/{MODEL}:generateContent"
@@ -27,6 +30,15 @@ NEURALDEEP_BASE_URL = "https://api.neuraldeep.ru/v1"
 # NeuralDeep hosts a dedicated no-reasoning model ID instead of Google's thinkingLevel parameter.
 NEURALDEEP_MODEL = "gemma-4-31b-noreason"
 DEFAULT_TIMEOUT = 60
+_LAST_MODEL_METADATA: ContextVar[dict | None] = ContextVar("last_model_metadata", default=None)
+
+
+def get_last_model_metadata() -> dict | None:
+    return _LAST_MODEL_METADATA.get()
+
+
+def set_last_model_metadata(metadata: dict | None) -> None:
+    _LAST_MODEL_METADATA.set(metadata)
 
 
 def _log_vlm(request_id: str, operation: str, provider: str, model: str, started: float, outcome: str) -> None:
@@ -370,26 +382,38 @@ def request_json(
     thinking_level: str = "minimal",
     timeout: int = DEFAULT_TIMEOUT,
 ) -> object:
-    if os.getenv("AI_BROKER_URL") and not os.getenv("AI_WORKER"):
-        from services.worker.tasks import submit
-        return submit("json", dict(prompt=prompt, operation=operation, max_tokens=max_tokens,
-                                   image=image, model=model, system_instruction=system_instruction,
-                                   response_schema=response_schema, thinking_level=thinking_level,
-                                   timeout=timeout))
+    def invoke():
+        if os.getenv("AI_BROKER_URL") and not os.getenv("AI_WORKER"):
+            from services.worker.tasks import submit
+            return submit("json", dict(prompt=prompt, operation=operation, max_tokens=max_tokens,
+                                       image=image, model=model, system_instruction=system_instruction,
+                                       response_schema=response_schema, thinking_level=thinking_level,
+                                       timeout=timeout))
+        return _with_fallback(
+            _request_neuraldeep,
+            _request_google,
+            prompt,
+            operation=operation,
+            model=model,
+            thinking_level=thinking_level,
+            max_tokens=max_tokens,
+            image=image,
+            system_instruction=system_instruction,
+            response_schema=response_schema,
+            timeout=timeout,
+        )
 
-    return _with_fallback(
-        _request_neuraldeep,
-        _request_google,
-        prompt,
-        operation=operation,
-        model=model,
-        thinking_level=thinking_level,
-        max_tokens=max_tokens,
-        image=image,
-        system_instruction=system_instruction,
-        response_schema=response_schema,
-        timeout=timeout,
-    )
+    request = {
+        "operation": operation,
+        "prompt": prompt,
+        "system_instruction": system_instruction,
+        "model_requested": model,
+        "max_tokens": max_tokens,
+        "response_schema": response_schema,
+        "image_attached": image is not None,
+        "image_mime_type": image[0] if image else None,
+    }
+    return trace_model_request(operation, request, invoke)
 
 
 def _neuraldeep_messages(messages: list[dict], system_instruction: str) -> list[dict]:
@@ -579,19 +603,30 @@ def request_agent_step(
     allow_tools: bool = True,
 ) -> dict:
     """Call the LLM with native tool definitions (NeuralDeep primary, Google fallback)."""
-    if os.getenv("AI_BROKER_URL") and not os.getenv("AI_WORKER"):
-        from services.worker.tasks import submit
-        return submit("agent", dict(messages=messages, tools=tools, operation=operation,
-                                    system_instruction=system_instruction, max_tokens=max_tokens,
-                                    model=model, thinking_level=thinking_level, timeout=timeout,
-                                    allow_tools=allow_tools))
+    def invoke():
+        if os.getenv("AI_BROKER_URL") and not os.getenv("AI_WORKER"):
+            from services.worker.tasks import submit
+            return submit("agent", dict(messages=messages, tools=tools, operation=operation,
+                                        system_instruction=system_instruction, max_tokens=max_tokens,
+                                        model=model, thinking_level=thinking_level, timeout=timeout,
+                                        allow_tools=allow_tools))
+        return _with_fallback(
+            _request_neuraldeep_tools, _request_google_tools, messages, tools,
+            operation=operation, model=model, thinking_level=thinking_level,
+            system_instruction=system_instruction, max_tokens=max_tokens, timeout=timeout,
+            allow_tools=allow_tools,
+        )
 
-    return _with_fallback(
-        _request_neuraldeep_tools, _request_google_tools, messages, tools,
-        operation=operation, model=model, thinking_level=thinking_level,
-        system_instruction=system_instruction, max_tokens=max_tokens, timeout=timeout,
-        allow_tools=allow_tools,
-    )
+    request = {
+        "operation": operation,
+        "messages": messages,
+        "tools": tools,
+        "system_instruction": system_instruction,
+        "model_requested": model,
+        "max_tokens": max_tokens,
+        "allow_tools": allow_tools,
+    }
+    return trace_model_request(operation, request, invoke)
 
 
 def _should_fallback(error: RuntimeError) -> bool:
@@ -602,6 +637,7 @@ def _should_fallback(error: RuntimeError) -> bool:
 
 def _with_fallback(neuraldeep, google, *args, operation: str, model: str, thinking_level: str, **kwargs):
     """Use one request ID for both attempts, regardless of the response format."""
+    _LAST_MODEL_METADATA.set(None)
     request_id = uuid4().hex[:12]
     primary_key = _env_value(NEURALDEEP_KEY_NAME)
     google_key = _env_value(KEY_NAME)
@@ -609,10 +645,12 @@ def _with_fallback(neuraldeep, google, *args, operation: str, model: str, thinki
         raise RuntimeError(f"Укажи {KEY_NAME} или {NEURALDEEP_KEY_NAME} в файле {ENV_FILE}.")
 
     def try_google():
-        return _logged_request(
+        result = _logged_request(
             request_id, operation, "Google AI Studio", model, monotonic(), google,
             google_key, *args, model=model, thinking_level=thinking_level, **kwargs,
         )
+        _LAST_MODEL_METADATA.set({"provider": "Google AI Studio", "model": model})
+        return result
 
     if not primary_key:
         return try_google()
@@ -621,10 +659,12 @@ def _with_fallback(neuraldeep, google, *args, operation: str, model: str, thinki
         # Keep the output budget for the seven-day JSON instead of a long reasoning trace.
         primary_model = "qwen4-35b-a3b-noreason"
     try:
-        return _logged_request(
+        result = _logged_request(
             request_id, operation, "NeuralDeep", primary_model, monotonic(), neuraldeep,
             primary_key, *args, model=primary_model, **kwargs,
         )
+        _LAST_MODEL_METADATA.set({"provider": "NeuralDeep", "model": primary_model})
+        return result
     except RuntimeError as primary_error:
         if not google_key or not _should_fallback(primary_error):
             raise

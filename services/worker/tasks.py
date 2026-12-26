@@ -28,7 +28,7 @@ def infer(kind, params):
             value = gemma.request_agent_step(**params)
         else:
             raise ValueError("Unknown inference operation")
-        return {"value": value}
+        return {"value": value, "model": gemma.get_last_model_metadata()}
     except gemma.ProviderError as exc:
         return {"error": str(exc), "status": exc.status_code, "retryable": exc.retryable}
     except gemma.ModelResponseError as exc:
@@ -59,4 +59,5 @@ def submit(kind, params):
     if "error" in result:
         raise gemma.ProviderError(result["error"], status_code=result.get("status"),
                                   retryable=result.get("retryable", False))
+    gemma.set_last_model_metadata(result.get("model"))
     return result["value"]
