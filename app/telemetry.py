@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import logging
 import os
+from dataclasses import asdict
 from functools import lru_cache, wraps
 from hashlib import sha256
 from typing import Any, Callable
@@ -71,8 +72,18 @@ def trace_agent_turn(function):
         tracer = _tracer()
         if tracer is None:
             return function(user_id, message, *args, **kwargs)
+        from .history import DB_PATH, get_profile, get_saved_targets
+
         session_id = str(kwargs.get("session_id", "default"))
         session_key = sha256(f"{user_id}:{session_id}".encode("utf-8")).hexdigest()[:24]
+        db_path = kwargs.get("db_path", DB_PATH)
+        try:
+            profile = get_profile(user_id, db_path=db_path)
+            targets = get_saved_targets(user_id, db_path=db_path)
+        except Exception as error:
+            logger.warning("Phoenix user context unavailable (%s)", type(error).__name__)
+            profile = None
+            targets = None
         with tracer.start_as_current_span("foodbalance.agent.turn") as span:
             span.set_attribute("openinference.span.kind", "AGENT")
             span.set_attribute("session.id", session_key)
@@ -80,6 +91,8 @@ def trace_agent_turn(function):
                 "message": message,
                 "image_attached": kwargs.get("image_path") is not None,
                 "image_kind": kwargs.get("image_kind"),
+                "user_profile": asdict(profile) if profile is not None else None,
+                "daily_targets": targets,
             }))
             result = function(user_id, message, *args, **kwargs)
             span.set_attribute("output.value", _json({

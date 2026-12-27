@@ -1,6 +1,7 @@
 """Public web API and private Telegram ingress, sharing one database."""
 import asyncio
 import logging
+import os
 from threading import Thread
 
 from aiogram import Bot
@@ -11,6 +12,7 @@ from aiohttp import web
 
 from . import api as webapp
 from app.history import DB_PATH
+from app.phoenix_evaluator import sync_phoenix_evaluator_model
 from services.telegram.handlers import create_dispatcher
 from services.telegram.inbox import Inbox, WORKERS
 
@@ -73,4 +75,16 @@ def create_app(db_path=DB_PATH, gateway="http://bot:8082"):
 
 if __name__ == "__main__":
     logging.basicConfig(level=logging.INFO)
+    endpoint = os.getenv("PHOENIX_COLLECTOR_ENDPOINT", "")
+    judge_model = os.getenv("PHOENIX_EVALUATOR_MODEL", "").strip()
+    if endpoint and judge_model:
+        try:
+            changed = sync_phoenix_evaluator_model(endpoint, judge_model)
+            logging.info(
+                "Phoenix judge model %s (%s)",
+                judge_model,
+                "updated" if changed else "already configured",
+            )
+        except Exception as error:
+            logging.warning("Phoenix judge model sync failed (%s)", type(error).__name__)
     web.run_app(create_app(), port=8081, access_log=None)
