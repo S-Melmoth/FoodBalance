@@ -185,7 +185,6 @@ def main() -> None:
                 "name": config["evaluator_name"],
                 "description": config["evaluator_description"],
                 "prompt": {
-                    "prompt_id": prompt["prompt_id"],
                     "selector": {"type": "version", "prompt_version_id": prompt["id"]},
                 },
                 "output_configs": config["output_configs"],
@@ -193,7 +192,11 @@ def main() -> None:
             },
         )["data"]
 
-    project_path = f"/v1/projects/{quote(project, safe='')}/evaluators"
+    project_identifier = quote(project, safe="")
+    if optional_request(base, f"/v1/projects/{project_identifier}") is None:
+        request(base, "/v1/projects", "POST", {"name": project})
+
+    project_path = f"/v1/projects/{project_identifier}/evaluators"
     bindings = request(base, project_path).get("data", [])
     binding = next((item for item in bindings if item.get("name") == config["binding_name"]), None)
     binding_fields = {

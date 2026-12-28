@@ -17,9 +17,16 @@ flowchart TB
     Redis <-->|"jobs · 6379"| AI["ai-worker<br/>Celery"]
     AI <-->|"inference · HTTPS"| Models["NeuralDeep / Google AI Studio"]
     API -->|"Чтение и запись"| DB[("foodbalance<br/>SQLite")]
-    AI --> Logs[("model_logs<br/>Журнал запросов")]
-    API -->|"observability · OTLP"| Phoenix["phoenix<br/>127.0.0.1:6006"]
-    Phoenix --> PhoenixDB[("phoenix_data<br/>Трассы и оценки")]
+    AI -->|"Операция, модель, провайдер, время и статус"| Logs[("model_logs<br/>/app/logs/vlm.log")]
+    API -->|"OTLP · ходы диалога с session.id"| Phoenix
+    subgraph Observability["Наблюдаемость"]
+        Phoenix["phoenix<br/>127.0.0.1:6006"]
+        Evaluator["Онлайн-оценка в Phoenix<br/>100% новых сессий · после 5 мин тишины"]
+        Phoenix -->|"История сессии и финальный ответ"| Evaluator
+        Phoenix --> PhoenixDB[("phoenix_data<br/>Трассы и оценки")]
+        Evaluator -->|"Метка и пояснение в аннотации сессии"| PhoenixDB
+    end
+    Evaluator <-->|"HTTPS · PHOENIX_EVALUATOR_MODEL"| Judge["NeuralDeep<br/>Qwen · судья"]
     subgraph Tools["Профиль tools · сеть tools"]
         SW["sqlite-web<br/>127.0.0.1:8080"]
         RI["redisinsight<br/>127.0.0.1:5540"]
@@ -32,10 +39,12 @@ flowchart TB
     classDef volume fill:#dcfce7,stroke:#15803d,color:#14532d
     class Bot,Web,API,Redis,AI,Phoenix service
     class RI,SW optional
-    class DB,Logs,Settings volume
+    class DB,Logs,Settings,PhoenixDB volume
 ```
 
 Голубым показаны основные сервисы, жёлтым — инструменты для разработчика, зелёным — именованные тома. Пунктир показывает доступ инструментов к данным. Порты на схеме соответствуют настройкам по умолчанию.
+
+Phoenix оценивает финальный ответ с учётом всей переписки. Каждый новый ход сбрасывает пятиминутный таймер. Метка `good` или `needs_review` и пояснение появляются в **foodbalance → Sessions**. Журнал `vlm.log` хранит сведения о запросах AI-воркера в отдельном томе. [Логирование, онлайн-оценка и эксперименты](observability.md).
 
 ### Сети и порты
 
