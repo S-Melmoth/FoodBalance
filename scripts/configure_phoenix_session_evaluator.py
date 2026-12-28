@@ -4,12 +4,16 @@ from __future__ import annotations
 
 import json
 import os
+import sys
 from pathlib import Path
 from urllib.error import HTTPError
 from urllib.parse import quote
 from urllib.request import Request, urlopen
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+from app.phoenix_evaluator import desired_prompt, pin_evaluator
+
 CONFIG_PATH = ROOT / "observability" / "dialog_session_evaluator.json"
 
 
@@ -46,42 +50,6 @@ def dotenv_value(name: str) -> str:
         if key.strip() == name:
             return value.strip().strip("\"'")
     return ""
-
-
-def sync_evaluator_model(base: str, prompt_name: str, evaluator_name: str, model: str) -> None:
-    prompt = request(base, f"/v1/prompts/{quote(prompt_name, safe='')}/latest")["data"]
-    if prompt.get("model_name") == model:
-        return
-    evaluators = request(
-        base, f"/v1/evaluators?name={quote(evaluator_name, safe='')}"
-    ).get("data", [])
-    evaluator = next((item for item in evaluators if item.get("name") == evaluator_name), None)
-    if evaluator is None:
-        return
-    fields = (
-        "description", "metadata", "model_provider", "model_name", "template",
-        "template_type", "template_format", "invocation_parameters", "tools",
-        "response_format", "custom_provider_id",
-    )
-    version = {key: prompt[key] for key in fields if key in prompt}
-    version["model_name"] = model
-    created = request(
-        base,
-        f"/v1/prompts/{quote(prompt['prompt_id'], safe='')}/versions",
-        "POST",
-        {"version": version},
-    )["data"]
-    request(
-        base,
-        f"/v1/evaluators/{quote(evaluator['id'], safe='')}",
-        "PATCH",
-        {
-            "type": "llm",
-            "prompt": {
-                "selector": {"type": "version", "prompt_version_id": created["id"]}
-            },
-        },
-    )
 
 
 def main() -> None:
@@ -158,24 +126,10 @@ def main() -> None:
     ).get("data", [])
     evaluator = next((item for item in evaluators if item.get("name") == config["evaluator_name"]), None)
     prompt = request(base, f"/v1/prompts/{quote(prompt_name, safe='')}/latest")["data"]
+    prompt = desired_prompt(base, prompt, model)
     if evaluator is not None:
-        sync_evaluator_model(base, prompt_name, config["evaluator_name"], model)
-        prompt = request(base, f"/v1/prompts/{quote(prompt_name, safe='')}/latest")["data"]
-    elif prompt.get("model_name") != model:
-        version_fields = (
-            "description", "metadata", "model_provider", "model_name", "template",
-            "template_type", "template_format", "invocation_parameters", "tools",
-            "response_format", "custom_provider_id",
-        )
-        version = {key: prompt[key] for key in version_fields if key in prompt}
-        version["model_name"] = model
-        prompt = request(
-            base,
-            f"/v1/prompts/{quote(prompt['prompt_id'], safe='')}/versions",
-            "POST",
-            {"version": version},
-        )["data"]
-    if evaluator is None:
+        pin_evaluator(base, evaluator, prompt)
+    else:
         evaluator = request(
             base,
             "/v1/evaluators",

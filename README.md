@@ -71,7 +71,7 @@ docker compose logs -f bot backend ai-worker
 | Остановить стек с сохранением дневников | `docker compose down` |
 | Обновить модель после правки `.env` | `docker compose up -d --force-recreate ai-worker` |
 | Посмотреть последние запросы модели | `docker compose exec ai-worker tail -20 /app/logs/vlm.log` |
-| Запустить два экземпляра AI-воркера | `docker compose up -d --scale ai-worker=2` |
+| Запустить два экземпляра AI-воркера | `docker compose up -d --scale ai-worker=2 ai-worker` |
 
 Оставьте по одному экземпляру `bot` и `backend`. **Не используйте `down -v` для рабочего проекта** — команда удаляет тома с дневниками и журналами. Веб рассчитан на локальное использование без авторизации.
 
@@ -124,7 +124,7 @@ LIMIT 7;
 
 Для распознавания еды, составления меню и свободного диалога нужен доступ к модели. В корне проекта рядом с `main.py` создается копия [`.env.example`](.env.example) с именем `.env`.
 
-Для агента достаточно одного ключа. Если указаны оба, приложение сначала обращается в NeuralDeep, а при сетевом сбое, `429` или `5xx` повторяет запрос через Google AI Studio (`gemma-4-31b-it`, `thinkingLevel="minimal"`). Проверьте `NEURALDEEP_MODEL` после копирования `.env.example`: в примере указан Qwen как вариант для бесплатного тарифа. В локальном сравнении использованы Gemma `gemma-4-31b` в роли агента и Qwen `qwen3.6-35b-a3b-noreason` в роли судьи.
+Для агента достаточно одного ключа. Если указаны оба, приложение сначала обращается в NeuralDeep, а при сетевом сбое, `429` или `5xx` повторяет запрос через Google AI Studio (`gemma-4-31b-it`, `thinkingLevel="minimal"`). Для NeuralDeep задайте модель агента через `NEURALDEEP_MODEL`, модель судьи через `PHOENIX_EVALUATOR_MODEL`. В локальном сравнении использованы Gemma `gemma-4-31b` в роли агента и Qwen `qwen3.6-35b-a3b-noreason` в роли судьи.
 
 | Переменная | Назначение |
 | --- | --- |
@@ -213,7 +213,7 @@ python3 scripts/configure_phoenix_session_evaluator.py
 
 После последнего хода Phoenix ждёт пять минут тишины, затем оценивает финальный ответ с контекстом сессии. Метка `good` или `needs_review` и пояснение появятся в аннотации сессии. Журнал запросов агента доступен через `docker compose exec ai-worker tail -n 50 /app/logs/vlm.log`. [Настройка онлайн-оценки](observability/phoenix.md#session-evaluator) · [Журнал и трассы](docs/observability.md#журнал-запросов-и-трассы).
 
-Диалоговый бенчмарк проверяет **32 ответа из 14 синтетических сессий**. В локальном Phoenix откройте **Datasets → foodbalance-dialog-quality-pilot-32 → Experiments**. Сравнение дало 31 `good` для сохранённых ответов Gemma и 24 `good` для новых ответов Qwen. Названия экспериментов, критерии, ограничения сравнения и команды запуска и экспорта собраны в [документации бенчмарка](docs/observability.md#пилотный-бенчмарк).
+Диалоговый бенчмарк проверяет **32 ответа из 14 синтетических сессий**. Для восстановления трёх сохранённых экспериментов выполните из корня проекта `python3 -m experiments.dialog_quality.import_pilot` при работающем Phoenix. Затем откройте **Datasets → foodbalance-dialog-quality-pilot-32 → Experiments**. Сравнение дало 31 `good` для сохранённых ответов Gemma и 24 `good` для новых ответов Qwen. Названия экспериментов, критерии, ограничения сравнения и команды запуска и импорта собраны в [документации бенчмарка](docs/observability.md#пилотный-бенчмарк).
 
 ## Материалы проекта
 

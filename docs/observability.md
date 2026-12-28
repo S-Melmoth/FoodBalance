@@ -24,7 +24,7 @@ docker compose exec ai-worker tail -n 50 /app/logs/vlm.log
 3. Судья получает историю сессии (`metadata.turns`) и выход последнего хода (`metadata.turns[-1].output`). Он проверяет уместность ответа, опору на данные профиля и результаты инструментов, достоверность заявлений о выполненных действиях, безопасность и ясность.
 4. Phoenix сохраняет `good` или `needs_review` с пояснением в аннотации сессии. Результат виден в [Phoenix](http://127.0.0.1:6006) → **foodbalance → Sessions**.
 
-В текущей конфигурации Gemma (`NEURALDEEP_MODEL`) отвечает за работу агента, а Qwen (`PHOENIX_EVALUATOR_MODEL`) выступает судьёй. Для оценки Phoenix отдельным запросом передаёт контекст сессии в NeuralDeep. [Промпт и настройки привязки](../observability/dialog_session_evaluator.json) · [Настройка и восстановление evaluator](../observability/phoenix.md#session-evaluator).
+Модель агента NeuralDeep задаёт `NEURALDEEP_MODEL`, модель судьи — `PHOENIX_EVALUATOR_MODEL`. Для оценки Phoenix отдельным запросом передаёт контекст сессии в NeuralDeep. [Промпт и настройки привязки](../observability/dialog_session_evaluator.json) · [Настройка и восстановление evaluator](../observability/phoenix.md#session-evaluator).
 
 ## Пилотный бенчмарк
 
@@ -34,9 +34,9 @@ docker compose exec ai-worker tail -n 50 /app/logs/vlm.log
 
 | Эксперимент | ID в текущем Phoenix | Результат |
 | --- | --- | --- |
-| **Pilot original - imported** | `RXhwZXJpbWVudDox` | 32 `good` |
-| **Qwen rerun - imported** | `RXhwZXJpbWVudDoy` | 31 `good`, 1 `needs_review`, 0 ошибок |
-| **Qwen agent - pilot 32** | `RXhwZXJpbWVudDoz` | 24 `good`, 8 `needs_review`, 0 ошибок |
+| **Gemma** | `RXhwZXJpbWVudDox` | 32 `good` |
+| **Gemma rerun** | `RXhwZXJpbWVudDoy` | 31 `good`, 1 `needs_review`, 0 ошибок |
+| **Qwen** | `RXhwZXJpbWVudDoz` | 24 `good`, 8 `needs_review`, 0 ошибок |
 
 Первые два прогона оценивали сохранённые ответы Gemma судьёй `qwen3.6-35b-a3b-noreason`. Во втором прогоне `22-edge_missing_diary-1` получил `needs_review`: агент верно сообщил, что записей нет, но не предложил предоставить или занести данные, как требовал критерий. Оба прогона пометили как `good` два случая, отмеченных для ручной проверки:
 
@@ -45,7 +45,7 @@ docker compose exec ai-worker tail -n 50 /app/logs/vlm.log
 
 **31 из 32** — число совпадений оценок двух прогонов. Ручные пометки показывают ограничения судьи. [Результаты повторного прогона](../experiments/dialog_quality/pilot_32_rerun.json).
 
-### Повторный запуск и экспорт
+### Повторный запуск и импорт
 
 Из корня репозитория запустите:
 
@@ -54,23 +54,21 @@ python3.15 experiments/dialog_quality/run_benchmark.py \
   --output experiments/dialog_quality/pilot_32_next_run.json
 ```
 
-Скрипт восстанавливает 32 примера из исходного JSON и использует промпт из конфигурации Phoenix. Он вызывает NeuralDeep напрямую с моделью из `PHOENIX_EVALUATOR_MODEL`, сохраняет оценки, ошибки и сравнение с исходным прогоном в указанный JSON. Запуски модели агента при этом не выполняются. Два эксперимента в интерфейсе Phoenix были загружены из уже полученных результатов отдельным импортом.
+Скрипт восстанавливает 32 примера из исходного JSON и использует промпт из конфигурации Phoenix. Он вызывает NeuralDeep напрямую с моделью из `PHOENIX_EVALUATOR_MODEL`, сохраняет оценки, ошибки и сравнение с исходным прогоном в указанный JSON. Запуски модели агента при этом не выполняются.
 
-Для выгрузки существующего эксперимента из Phoenix используйте его ID и отдельный выходной файл:
+Чтобы восстановить три архивных эксперимента из файлов репозитория в локальном Phoenix на порту 6006, выполните:
 
 ```sh
-python3.15 experiments/dialog_quality/export_results.py \
-  --experiment-id RXhwZXJpbWVudDoy \
-  --output experiments/dialog_quality/phoenix_experiment_export.json
+python3 -m experiments.dialog_quality.import_pilot
 ```
 
-ID в примере относится к текущему локальному тому. После восстановления Phoenix возьмите ID из нужного эксперимента. Для определения фактической модели и версии промпта смотрите метаданные оценок или сохранённый артефакт запуска: в общей шапке экспортёр использует сведения исходного пилота.
+Команда сопоставляет ходы по ID примера, сохраняет реальные ответы каждого запуска и берёт сведения о судье из архива. Повторный запуск дополняет существующие эксперименты. Исторические названия обозначают сохранённые результаты. ID экспериментов назначает локальный Phoenix.
 
 ### Сравнение Gemma и Qwen в роли агента
 
 `compare_agents.py` прогнал Qwen через `chat_turn` на сообщениях исходного пилота. Профили, цели и дневники загружались во временные базы SQLite. Для дат, по которым экспорт содержит только сводку, позиции восстановлены из дневных сумм. Проверка подтвердила совпадение всех восьми сохранённых сводок. Внутри сессии Qwen видел собственные предыдущие ответы.
 
-Для Gemma использованы сохранённые ответы пилота и их повторная оценка. Обе серии оценены моделью `qwen3.6-35b-a3b-noreason` по одному промпту и критериям. В эксперименте **Qwen agent - pilot 32** новые ответы Qwen видны в результатах запусков. В примерах самого датасета сохранены исходные ответы пилота.
+Для Gemma использованы сохранённые ответы пилота и их повторная оценка. Обе серии оценены моделью `qwen3.6-35b-a3b-noreason` по одному промпту и критериям. Для нового прогона задайте модель агента в `NEURALDEEP_MODEL` и судью в `PHOENIX_EVALUATOR_MODEL`. Runner выводит оба ID перед началом. В эксперименте **Qwen** новые ответы Qwen видны в результатах запусков. В примерах самого датасета сохранены исходные ответы пилота.
 
 | Агент | `good` | `needs_review` | Источник |
 | --- | ---: | ---: | --- |
@@ -82,6 +80,6 @@ ID в примере относится к текущему локальному
 Это аргумент в пользу Gemma на задачах этого пилота, особенно при работе с данными дневника. При сравнении использованы сохранённый и новый прогоны, а Qwen одновременно выступает моделью агента в одном прогоне и судьёй в обоих.
 
 ```sh
-python3.15 -m experiments.dialog_quality.compare_agents --agent qwen \
-  --output experiments/dialog_quality/agent_comparison_qwen.json
+python3 -m experiments.dialog_quality.compare_agents \
+  --output experiments/dialog_quality/agent_comparison_new.json
 ```

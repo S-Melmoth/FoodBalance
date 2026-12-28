@@ -1,4 +1,4 @@
-"""Replay the saved dialog pilot with two agents and one shared judge."""
+"""Replay the saved dialog pilot with the configured agent and judge."""
 
 import argparse
 import json
@@ -73,12 +73,14 @@ def replay(session_id, session, items, directory, judge_args):
     seed(db, session_id, session)
     generated = {**session, "conversation": []}
     results = []
-    for item in items:
+    for index, item in enumerate(items):
         started = monotonic()
         try:
             turn = chat_turn(session_id, item["user_message"], db_path=db)
         except Exception as error:
             results.append({"id": item["id"], "agent_error": type(error).__name__})
+            results.extend({"id": later["id"], "skipped": "earlier turn failed"}
+                           for later in items[index + 1:])
             break
         elapsed = round(monotonic() - started, 3)
         generated["conversation"].append({
@@ -96,17 +98,17 @@ def replay(session_id, session, items, directory, judge_args):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--agent", required=True, choices=["gemma", "qwen"])
     parser.add_argument("--output", required=True, type=Path)
     args = parser.parse_args()
     benchmark.load_dotenv()
     key = gemma._env_value(gemma.NEURALDEEP_KEY_NAME)
     judge = os.getenv("PHOENIX_EVALUATOR_MODEL")
-    model = os.getenv("NEURALDEEP_MODEL") if args.agent == "gemma" else judge
+    model = os.getenv("NEURALDEEP_MODEL")
     if not key or not judge or not model:
         parser.error("Configure NEURALDEEP_API_KEY, NEURALDEEP_MODEL and PHOENIX_EVALUATOR_MODEL.")
+    print(f"Agent: {model}; judge: {judge}", flush=True)
     base = gemma._env_value(gemma.NEURALDEEP_BASE_URL_NAME) or gemma.NEURALDEEP_BASE_URL
-    os.environ["NEURALDEEP_MODEL"] = model
+    args.output.parent.mkdir(exist_ok=True, parents=True)
     os.environ.pop("AI_BROKER_URL", None)
     os.environ.pop("PHOENIX_COLLECTOR_ENDPOINT", None)
     pilot = json.loads(benchmark.PILOT_PATH.read_text())
@@ -130,10 +132,17 @@ def main():
             results.extend(future.result())
             counts = Counter((row.get("judge") or {}).get("label", "error") for row in results)
             print(model, session_id, len(results), dict(counts), flush=True)
-            args.output.write_text(json.dumps({
+            temporary = args.output.with_suffix(args.output.suffix + ".tmp")
+            temporary.write_text(json.dumps({
                 "agent_model": model, "judge_model": judge, "expected_turns": len(pilot["evaluations"]),
                 "evaluations": results,
+                "completed": sum("judge" in row for row in results),
+                "errors": sum("agent_error" in row or "judge_error" in row for row in results),
+                "skipped": sum("skipped" in row for row in results),
             }, ensure_ascii=False, indent=2) + "\n")
+            temporary.replace(args.output)
+    if any("judge" not in row for row in results):
+        raise SystemExit("Incomplete benchmark; see errors and skipped turns in the output.")
 
 
 if __name__ == "__main__":

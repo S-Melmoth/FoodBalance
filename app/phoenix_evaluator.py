@@ -35,12 +35,28 @@ def _request(url: str, method: str = "GET", body: dict | None = None) -> dict:
         return json.load(response)
 
 
+def desired_prompt(base, prompt, model):
+    if prompt.get("model_name") == model:
+        return prompt
+    version = {key: prompt[key] for key in VERSION_FIELDS if key in prompt}
+    version["model_name"] = model
+    return _request(f"{base}/v1/prompts/{prompt['prompt_id']}/versions", "POST",
+                    {"version": version})["data"]
+
+
+def pin_evaluator(base, evaluator, prompt):
+    selector = {"type": "version", "prompt_version_id": prompt["id"]}
+    if evaluator["prompt"]["selector"] == selector:
+        return False
+    _request(f"{base}/v1/evaluators/{evaluator['id']}", "PATCH",
+             {"type": "llm", "prompt": {"selector": selector}})
+    return True
+
+
 def sync_phoenix_evaluator_model(endpoint: str, model_name: str) -> bool:
     """Append a prompt version and point the evaluator at it when its model differs."""
     base = endpoint.rstrip("/")
     prompt = _request(f"{base}/v1/prompts/{PROMPT_NAME}/latest")["data"]
-    if prompt.get("model_name") == model_name:
-        return False
 
     evaluator_result = _request(
         f"{base}/v1/evaluators?name={EVALUATOR_NAME}"
@@ -52,22 +68,4 @@ def sync_phoenix_evaluator_model(endpoint: str, model_name: str) -> bool:
     if evaluator is None:
         raise RuntimeError(f"Phoenix evaluator {EVALUATOR_NAME!r} was not found")
 
-    version = {key: prompt[key] for key in VERSION_FIELDS if key in prompt}
-    version["model_name"] = model_name
-    created = _request(
-        f"{base}/v1/prompts/{prompt['prompt_id']}/versions",
-        "POST",
-        {"version": version},
-    )["data"]
-    version_id = created["id"]
-    _request(
-        f"{base}/v1/evaluators/{evaluator['id']}",
-        "PATCH",
-        {
-            "type": "llm",
-            "prompt": {
-                "selector": {"type": "version", "prompt_version_id": version_id}
-            },
-        },
-    )
-    return True
+    return pin_evaluator(base, evaluator, desired_prompt(base, prompt, model_name))

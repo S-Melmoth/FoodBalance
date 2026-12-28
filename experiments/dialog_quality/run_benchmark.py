@@ -16,7 +16,7 @@ from urllib.request import Request, urlopen
 ROOT = Path(__file__).resolve().parents[2]
 PILOT_PATH = ROOT / "experiments" / "dialog_quality" / "pilot_32_results.json"
 PROMPT_PATH = ROOT / "observability" / "dialog_session_evaluator.json"
-DEFAULT_OUTPUT = ROOT / "experiments" / "dialog_quality" / "pilot_32_rerun.json"
+DEFAULT_OUTPUT = ROOT / "experiments" / "dialog_quality" / "pilot_32_next_run.json"
 
 
 def load_dotenv() -> None:
@@ -131,6 +131,7 @@ def main() -> None:
     if not model:
         raise SystemExit("PHOENIX_EVALUATOR_MODEL is missing from .env or the process environment.")
 
+    print(f"Judge: {model}", flush=True)
     pilot = json.loads(PILOT_PATH.read_text(encoding="utf-8"))
     prompt = json.loads(PROMPT_PATH.read_text(encoding="utf-8"))
     work = [(item, pilot["sessions"][item["session_id"]]) for item in pilot["evaluations"]]
@@ -192,6 +193,9 @@ def main() -> None:
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(result, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print(json.dumps({"output": str(args.output), **result["summary"]}, ensure_ascii=False))
+
+    if len(completed) != len(evaluations):
+        raise SystemExit(1)
 
 
 if __name__ == "__main__":
